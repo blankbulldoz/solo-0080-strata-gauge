@@ -1,0 +1,387 @@
+{
+  "product": "层尺 · 稀疏块卷工作台",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "geometry",
+      "name": "地址边界",
+      "files": [
+        "stratagauge/model/geometry.py"
+      ],
+      "responsibility": "固定卷大小、读窗、有效地址",
+      "owned_facts": "固定卷大小、读窗、有效地址",
+      "consumers": "工作层编辑、区间读取、交接验证"
+    },
+    {
+      "id": "layer-model",
+      "name": "层内容与身份",
+      "files": [
+        "stratagauge/model/layers.py",
+        "stratagauge/model/marks.py"
+      ],
+      "responsibility": "块负载、覆盖类型及内容摘要",
+      "owned_facts": "块负载、覆盖类型及内容摘要",
+      "consumers": "封存、扁平及交接"
+    },
+    {
+      "id": "repository",
+      "name": "卷仓事务",
+      "files": [
+        "stratagauge/store/database.py",
+        "stratagauge/store/schema.py",
+        "stratagauge/store/layer_table.py",
+        "stratagauge/store/draft_table.py",
+        "stratagauge/store/mark_table.py"
+      ],
+      "responsibility": "固定父边、草稿修订、已安装内容",
+      "owned_facts": "固定父边、草稿修订、已安装内容",
+      "consumers": "写入服务、视图解析、交接接收"
+    },
+    {
+      "id": "draft-life",
+      "name": "工作层生命周期",
+      "files": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/edit.py"
+      ],
+      "responsibility": "工作层编辑、结束和版本条件",
+      "owned_facts": "工作层编辑、结束和版本条件",
+      "consumers": "工作台及 HTTP"
+    },
+    {
+      "id": "lineage",
+      "name": "祖先与视图",
+      "files": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "responsibility": "链深、顺序、打开时绑定的源列表",
+      "owned_facts": "链深、顺序、打开时绑定的源列表",
+      "consumers": "各类观察、扁平投影、链打包"
+    },
+    {
+      "id": "resolution",
+      "name": "有效覆盖",
+      "files": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py",
+        "stratagauge/view/runs.py"
+      ],
+      "responsibility": "首次命中与连续来源段",
+      "owned_facts": "首次命中与连续来源段",
+      "consumers": "读块、地图、差异、扁平"
+    },
+    {
+      "id": "observations",
+      "name": "读取与交割投影",
+      "files": [
+        "stratagauge/view/inspect.py",
+        "stratagauge/view/compare.py",
+        "stratagauge/view/flatten.py"
+      ],
+      "responsibility": "区段视图、同值来源差及独立层",
+      "owned_facts": "区段视图、同值来源差及独立层",
+      "consumers": "值守交接和后续派生"
+    },
+    {
+      "id": "handoff",
+      "name": "层链交接",
+      "files": [
+        "stratagauge/transfer/decode.py",
+        "stratagauge/transfer/packet.py",
+        "stratagauge/transfer/receive.py"
+      ],
+      "responsibility": "标准包结构、校验结论、入仓效果",
+      "owned_facts": "标准包结构、校验结论、入仓效果",
+      "consumers": "独立接收方和 HTTP"
+    },
+    {
+      "id": "http",
+      "name": "HTTP 请求和响应",
+      "files": [
+        "stratagauge/web/server.py",
+        "stratagauge/web/routes.py",
+        "stratagauge/web/codec.py",
+        "stratagauge/web/volumes.py"
+      ],
+      "responsibility": "媒体、长度和请求状态",
+      "owned_facts": "媒体、长度和请求状态",
+      "consumers": "工作台和自动化接入"
+    },
+    {
+      "id": "desk",
+      "name": "操作台",
+      "files": [
+        "stratagauge/static/index.html",
+        "stratagauge/static/desk.js",
+        "stratagauge/static/actions.js",
+        "stratagauge/static/drawing.js"
+      ],
+      "responsibility": "选中工作层、交互与反馈",
+      "owned_facts": "选中工作层、交互与反馈",
+      "consumers": "浏览器用户"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "new-draft",
+      "name": "创建工作卷",
+      "entry": "POST /api/drafts",
+      "steps": [
+        "验证几何和卷名",
+        "持久化空工作层"
+      ],
+      "success": "登记卷几何和工作层",
+      "failure": "越界几何不登记",
+      "module_ids": [
+        "http",
+        "geometry",
+        "draft-life",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk new-draft"
+    },
+    {
+      "id": "fork-draft",
+      "name": "从封存层派生",
+      "entry": "POST /api/drafts",
+      "steps": [
+        "沿不可变父边核对深度与几何",
+        "创建有父工作层"
+      ],
+      "success": "固定父层并从其读取",
+      "failure": "未知父层不能派生",
+      "module_ids": [
+        "http",
+        "lineage",
+        "draft-life",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk fork-draft"
+    },
+    {
+      "id": "edit-draft",
+      "name": "编辑工作卷",
+      "entry": "POST /api/drafts/{id}/edit",
+      "steps": [
+        "在事务里核对修订并顺序应用操作",
+        "推进行号并观察恢复继承"
+      ],
+      "success": "顺序覆写、显式清零与恢复继承",
+      "failure": "陈旧修订拒绝整笔编辑",
+      "module_ids": [
+        "http",
+        "geometry",
+        "layer-model",
+        "draft-life",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk edit-draft"
+    },
+    {
+      "id": "read-range",
+      "name": "读逻辑区间",
+      "entry": "GET /api/layers/{id}/read",
+      "steps": [
+        "基于地址窗逐层查找首次命中",
+        "返回精确字节和来源"
+      ],
+      "success": "解析层链来源并返回字节",
+      "failure": "越过卷末的区间拒绝",
+      "module_ids": [
+        "http",
+        "geometry",
+        "repository",
+        "lineage",
+        "resolution",
+        "observations"
+      ],
+      "verification": "python3 -m examples.fieldwalk read-range"
+    },
+    {
+      "id": "map-volume",
+      "name": "查看来源图",
+      "entry": "GET /api/layers/{id}/map",
+      "steps": [
+        "计算有效覆盖及本层贡献",
+        "保存完整连续地址覆盖的视图"
+      ],
+      "success": "连续同来源位置合并、同时计本层拥有和可见负载",
+      "failure": "不存在的卷不能误显示为空卷",
+      "module_ids": [
+        "http",
+        "repository",
+        "lineage",
+        "resolution",
+        "observations"
+      ],
+      "verification": "python3 -m examples.fieldwalk map-volume"
+    },
+    {
+      "id": "seal-layer",
+      "name": "封存层",
+      "entry": "POST /api/drafts/{id}/seal",
+      "steps": [
+        "将覆盖和父边凝成内容身份",
+        "安装稳定层并保留访问别名"
+      ],
+      "success": "创建内容寻址的不可变层并绑定封存回执",
+      "failure": "陈旧修订不能封存",
+      "module_ids": [
+        "http",
+        "layer-model",
+        "draft-life",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk seal-layer"
+    },
+    {
+      "id": "compare-layers",
+      "name": "对比两个封存视图",
+      "entry": "POST /api/compare",
+      "steps": [
+        "解析各侧覆盖并独立比较字节和来源",
+        "还原同值来源变化"
+      ],
+      "success": "分辨读值差和同值来源差",
+      "failure": "不等卷几何不能默认对齐",
+      "module_ids": [
+        "http",
+        "geometry",
+        "repository",
+        "lineage",
+        "resolution",
+        "observations"
+      ],
+      "verification": "python3 -m examples.fieldwalk compare-layers"
+    },
+    {
+      "id": "flatten-layer",
+      "name": "生成独立层",
+      "entry": "POST /api/layers/{id}/flatten",
+      "steps": [
+        "投影可见覆盖成无父层",
+        "以后无需原父链仍可同值读取"
+      ],
+      "success": "将有效覆盖投影为无父层的可读视图",
+      "failure": "无效输入不能生成空层",
+      "module_ids": [
+        "http",
+        "repository",
+        "lineage",
+        "resolution",
+        "observations",
+        "layer-model"
+      ],
+      "verification": "python3 -m examples.fieldwalk flatten-layer"
+    },
+    {
+      "id": "trace-block",
+      "name": "追查块位置",
+      "entry": "GET /api/layers/{id}/trace",
+      "steps": [
+        "读取每层同一块的条目",
+        "首次非继承位置终止或穿透到底"
+      ],
+      "success": "列出查找顺序、决胜来源和终止原因",
+      "failure": "地址必须在卷内",
+      "module_ids": [
+        "http",
+        "geometry",
+        "lineage",
+        "repository",
+        "resolution"
+      ],
+      "verification": "python3 -m examples.fieldwalk trace-block"
+    },
+    {
+      "id": "export-chain",
+      "name": "下载交接包",
+      "entry": "GET /api/layers/{id}/packet",
+      "steps": [
+        "展开完整父闭包",
+        "下载规范顺序层包"
+      ],
+      "success": "祖先在先、逐层保存身份和覆盖",
+      "failure": "未知层不生成包",
+      "module_ids": [
+        "http",
+        "lineage",
+        "repository",
+        "layer-model",
+        "handoff"
+      ],
+      "verification": "python3 -m examples.fieldwalk export-chain"
+    },
+    {
+      "id": "verify-chain",
+      "name": "核验交接包",
+      "entry": "POST /api/packets/verify",
+      "steps": [
+        "核验每一层覆盖和内容身份",
+        "验证拓扑并返回不落盘摘要"
+      ],
+      "success": "离线校验拓扑、层身份及完整性",
+      "failure": "伪造内容不能让现有仓补齐缺失层",
+      "module_ids": [
+        "http",
+        "geometry",
+        "layer-model",
+        "handoff"
+      ],
+      "verification": "python3 -m examples.fieldwalk verify-chain"
+    },
+    {
+      "id": "receive-chain",
+      "name": "接收交接包",
+      "entry": "POST /api/packets/receive",
+      "steps": [
+        "核验完整闭包",
+        "单次事务安装并消费现有同身份层"
+      ],
+      "success": "原子安装祖先闭包、重收不重复",
+      "failure": "不完整包不会留下可见前缀",
+      "module_ids": [
+        "http",
+        "geometry",
+        "layer-model",
+        "handoff",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk receive-chain"
+    },
+    {
+      "id": "abandon-draft",
+      "name": "放弃工作层",
+      "entry": "POST /api/drafts/{id}/abandon",
+      "steps": [
+        "对比预期修订",
+        "清理工作层覆盖并保留结束状态"
+      ],
+      "success": "结束草稿，保留祖先及结束状态",
+      "failure": "陈旧修订或封存工作层不能被放弃",
+      "module_ids": [
+        "http",
+        "geometry",
+        "draft-life",
+        "repository"
+      ],
+      "verification": "python3 -m examples.fieldwalk abandon-draft"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "state_machine",
+      "resource_lifecycle",
+      "error_propagation",
+      "concurrency",
+      "versioning_audit",
+      "batch_transaction",
+      "export_freeze",
+      "idempotency",
+      "lineage",
+      "snapshot_consistency",
+      "capacity"
+    ]
+  }
+}

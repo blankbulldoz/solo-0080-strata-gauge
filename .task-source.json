@@ -1,0 +1,2545 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "基础设施",
+  "project_subdirection": "存储相关",
+  "supported_task_types": [
+    "功能开发",
+    "功能优化",
+    "代码重构",
+    "质量保障",
+    "技术讨论"
+  ],
+  "type_coverage": {
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "实跑公开业务路径时核对预期并处理基线问题，暂无合格的可复现缺陷。",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/transfer/receive.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "格式 1 是现行唯一格式。没有旧部署、旧读取方或待换依赖的真实迁移约束。",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/store/database.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "常规验收与交接演练已有命令。没有需单独解决的版本维护分歧。",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/transfer/receive.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "unsupported",
+      "reason": "常规故障路径都有明确输入校验结果。本次分析名额用于有可演算取舍的技术讨论。",
+      "source_anchors": [
+        "stratagauge/web/codec.py",
+        "stratagauge/transfer/decode.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "单回环仓有普通重启链路。未找到具备两个可验证业务运行边界的独立运维任务。",
+      "source_anchors": [
+        "stratagauge/web/server.py",
+        "stratagauge/store/database.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "交接包已经能直接核验。未找到必须整合独立外部信息才能下判断的合格交付。",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/view/inspect.py"
+      ]
+    },
+    "功能开发": {
+      "status": "supported",
+      "reason": "真实覆盖链、分叉比较和交接闭包提供换底、合并、局部定位与冷库布局的输入。",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/compare.py",
+        "stratagauge/transfer/packet.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "对照、扁平投影和接收均已可运行，分别可以演进时间证据、交付地址几何和接收条件。",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/flatten.py",
+        "stratagauge/transfer/receive.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "区间解析与逐层追查分别解释覆盖，读值、来源和追查需协调而有不同负载需求。",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py",
+        "stratagauge/view/inspect.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "字节结果相同而稀疏类型不同，可设计独立判定路径及对照。",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/view/flatten.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "现有 BLOB 与层身份同事务。可依据闭包复用、入仓原子性与负载比例判断何时拆离。",
+      "source_anchors": [
+        "stratagauge/store/database.py",
+        "stratagauge/store/schema.py",
+        "stratagauge/transfer/receive.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {
+      "功能开发": 4,
+      "功能优化": 3,
+      "代码重构": 1,
+      "质量保障": 1,
+      "技术讨论": 1
+    },
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "代码重构": 15,
+      "质量保障": 15,
+      "技术讨论": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "root",
+      "label": "卷边界",
+      "relations": [
+        "生产工作流 new-draft"
+      ],
+      "invariants": [
+        "未分配读取为零"
+      ]
+    },
+    {
+      "id": "parent",
+      "label": "父层绑定",
+      "relations": [
+        "生产工作流 fork-draft"
+      ],
+      "invariants": [
+        "父子同几何，且父层不可变"
+      ]
+    },
+    {
+      "id": "guard",
+      "label": "工作层修订",
+      "relations": [
+        "生产工作流 edit-draft"
+      ],
+      "invariants": [
+        "陈旧修改不能落盘"
+      ]
+    },
+    {
+      "id": "mask",
+      "label": "显式清零",
+      "relations": [
+        "生产工作流 read-range trace-block"
+      ],
+      "invariants": [
+        "清零须参与首次命中"
+      ]
+    },
+    {
+      "id": "zero-data",
+      "label": "全零数据",
+      "relations": [
+        "生产工作流 read-range map-volume"
+      ],
+      "invariants": [
+        "数据负载用量不能推断自字节值"
+      ]
+    },
+    {
+      "id": "hole",
+      "label": "未分配地址",
+      "relations": [
+        "生产工作流 read-range trace-block"
+      ],
+      "invariants": [
+        "零读值没有仓内来源"
+      ]
+    },
+    {
+      "id": "identity",
+      "label": "封存层身份",
+      "relations": [
+        "生产工作流 seal-layer"
+      ],
+      "invariants": [
+        "几何、父边、覆盖决定摘要"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "封存回执",
+      "relations": [
+        "生产工作流 seal-layer"
+      ],
+      "invariants": [
+        "旧工作层入口跟随封存视图"
+      ]
+    },
+    {
+      "id": "runs",
+      "label": "地址来源条带",
+      "relations": [
+        "生产工作流 map-volume"
+      ],
+      "invariants": [
+        "仅同来源同种类的连续区段可合并"
+      ]
+    },
+    {
+      "id": "exports",
+      "label": "源层导出",
+      "relations": [
+        "生产工作流 export-chain"
+      ],
+      "invariants": [
+        "基底先于依赖者"
+      ]
+    },
+    {
+      "id": "import-proof",
+      "label": "包核验证据",
+      "relations": [
+        "生产工作流 verify-chain"
+      ],
+      "invariants": [
+        "各层摘要与规范内容必须匹配"
+      ]
+    },
+    {
+      "id": "repeat",
+      "label": "已存在层",
+      "relations": [
+        "生产工作流 receive-chain"
+      ],
+      "invariants": [
+        "利用内容身份逐层检查后原子安装"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "工作层",
+      "states": [
+        "open",
+        "sealed",
+        "abandoned"
+      ],
+      "transitions": [
+        "open->sealed",
+        "open->abandoned"
+      ],
+      "invariants": [
+        "已结束工作层不能再次编辑"
+      ]
+    },
+    {
+      "subject": "单地址工作层覆盖",
+      "states": [
+        "inherit",
+        "data",
+        "zero"
+      ],
+      "transitions": [
+        "inherit->data",
+        "inherit->zero",
+        "data->inherit",
+        "zero->inherit",
+        "data->zero",
+        "zero->data"
+      ],
+      "invariants": [
+        "inherit 重新暴露父层"
+      ]
+    },
+    {
+      "subject": "封存层目录",
+      "states": [
+        "absent",
+        "installed"
+      ],
+      "transitions": [
+        "absent->installed",
+        "installed->installed"
+      ],
+      "invariants": [
+        "相同身份重复安装无副本"
+      ]
+    },
+    {
+      "subject": "逐层查找",
+      "states": [
+        "probing",
+        "data",
+        "zero",
+        "hole"
+      ],
+      "transitions": [
+        "probing->probing",
+        "probing->data",
+        "probing->zero",
+        "probing->hole"
+      ],
+      "invariants": [
+        "首次命中后停止"
+      ]
+    },
+    {
+      "subject": "交接包处理",
+      "states": [
+        "received",
+        "verified",
+        "rejected",
+        "installed"
+      ],
+      "transitions": [
+        "received->verified",
+        "received->rejected",
+        "verified->installed",
+        "verified->rejected"
+      ],
+      "invariants": [
+        "验证不能留下安装前缀"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "空卷校验/几何",
+      "occupied_by": [
+        "root"
+      ],
+      "available": true
+    },
+    {
+      "family": "父链与派生",
+      "occupied_by": [
+        "parent"
+      ],
+      "available": true
+    },
+    {
+      "family": "修订与事务",
+      "occupied_by": [
+        "guard"
+      ],
+      "available": true
+    },
+    {
+      "family": "区间操作",
+      "occupied_by": [
+        "ordered"
+      ],
+      "available": true
+    },
+    {
+      "family": "零与覆盖",
+      "occupied_by": [
+        "mask"
+      ],
+      "available": true
+    },
+    {
+      "family": "字节与用量",
+      "occupied_by": [
+        "zero-data"
+      ],
+      "available": true
+    },
+    {
+      "family": "未分配",
+      "occupied_by": [
+        "hole"
+      ],
+      "available": true
+    },
+    {
+      "family": "来源条带",
+      "occupied_by": [
+        "runs"
+      ],
+      "available": true
+    },
+    {
+      "family": "封存身份",
+      "occupied_by": [
+        "identity"
+      ],
+      "available": true
+    },
+    {
+      "family": "封存别名",
+      "occupied_by": [
+        "receipt"
+      ],
+      "available": true
+    },
+    {
+      "family": "版本对照",
+      "occupied_by": [
+        "drift"
+      ],
+      "available": true
+    },
+    {
+      "family": "可见内容投影",
+      "occupied_by": [
+        "projection"
+      ],
+      "available": true
+    },
+    {
+      "family": "交接闭包",
+      "occupied_by": [
+        "exports"
+      ],
+      "available": true
+    },
+    {
+      "family": "产物独立核验",
+      "occupied_by": [
+        "import-proof"
+      ],
+      "available": true
+    },
+    {
+      "family": "跨仓安装",
+      "occupied_by": [
+        "repeat"
+      ],
+      "available": true
+    },
+    {
+      "family": "读窗",
+      "occupied_by": [
+        "extent"
+      ],
+      "available": true
+    },
+    {
+      "family": "分岔",
+      "occupied_by": [
+        "branch"
+      ],
+      "available": true
+    },
+    {
+      "family": "持久性",
+      "occupied_by": [
+        "restart"
+      ],
+      "available": true
+    },
+    {
+      "family": "草稿清理",
+      "occupied_by": [
+        "retire"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "root",
+      "anchor": "卷边界",
+      "entry": "new-draft",
+      "distinct_outcome": "map 有完整卷长",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "parent",
+      "anchor": "父层绑定",
+      "entry": "fork-draft",
+      "distinct_outcome": "草稿图显示指定祖先链",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "guard",
+      "anchor": "工作层修订",
+      "entry": "edit-draft",
+      "distinct_outcome": "冲突后仍可读到当前修订",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "ordered",
+      "anchor": "编辑序列",
+      "entry": "edit-draft",
+      "distinct_outcome": "恢复继承后重新看到父层",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "mask",
+      "anchor": "显式清零",
+      "entry": "read-range",
+      "distinct_outcome": "零块来源仍指向顶层",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "zero-data",
+      "anchor": "全零数据",
+      "entry": "read-range",
+      "distinct_outcome": "区间类型 data 且负载计费",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "hole",
+      "anchor": "未分配地址",
+      "entry": "read-range",
+      "distinct_outcome": "追查列表全为继承",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "runs",
+      "anchor": "地址来源条带",
+      "entry": "map-volume",
+      "distinct_outcome": "条带可直接复查对应地址",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "identity",
+      "anchor": "封存层身份",
+      "entry": "seal-layer",
+      "distinct_outcome": "等内容层同身份不重复入仓",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "receipt",
+      "anchor": "封存回执",
+      "entry": "seal-layer",
+      "distinct_outcome": "草稿地址仍可读原字节",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "drift",
+      "anchor": "对照读值与来源",
+      "entry": "compare-layers",
+      "distinct_outcome": "对照回报 source 而不是 same",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "projection",
+      "anchor": "独立层投影",
+      "entry": "flatten-layer",
+      "distinct_outcome": "独立层从零个祖先恢复同类型",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "exports",
+      "anchor": "源层导出",
+      "entry": "export-chain",
+      "distinct_outcome": "另一仓可完全离线解出顶层",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "import-proof",
+      "anchor": "包核验证据",
+      "entry": "verify-chain",
+      "distinct_outcome": "返回摘要错误且目录不变化",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "repeat",
+      "anchor": "已存在层",
+      "entry": "receive-chain",
+      "distinct_outcome": "接收后新增计数可为零",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "extent",
+      "anchor": "区间边界",
+      "entry": "read-range",
+      "distinct_outcome": "卷末空读和越界响应不同",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "branch",
+      "anchor": "分岔",
+      "entry": "fork-draft",
+      "distinct_outcome": "打开任一侧不改变另一侧来源",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "restart",
+      "anchor": "接收后重启",
+      "entry": "receive-chain",
+      "distinct_outcome": "重启后读取相同块",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "retire",
+      "anchor": "终止态",
+      "entry": "abandon-draft",
+      "distinct_outcome": "父层可读、放弃稿冲突",
+      "mechanism": "resource_lifecycle"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "new-draft",
+      "description": "独立卷初始化时，未分配读取为零",
+      "observable_failure": "越界几何不登记"
+    },
+    {
+      "workflow_id": "fork-draft",
+      "description": "创建派生卷时，父子同几何，且父层不可变",
+      "observable_failure": "未知父层不能派生"
+    },
+    {
+      "workflow_id": "edit-draft",
+      "description": "观察后发生另一笔编辑时，陈旧修改不能落盘",
+      "observable_failure": "陈旧修订拒绝整笔编辑"
+    },
+    {
+      "workflow_id": "read-range",
+      "description": "父数据被子层遮蔽时，清零须参与首次命中",
+      "observable_failure": "越过卷末的区间拒绝"
+    },
+    {
+      "workflow_id": "map-volume",
+      "description": "实际存放零字节时，数据负载用量不能推断自字节值",
+      "observable_failure": "不存在的卷不能误显示为空卷"
+    },
+    {
+      "workflow_id": "seal-layer",
+      "description": "覆写顺序的历史可变而终态一致时，几何、父边、覆盖决定摘要",
+      "observable_failure": "陈旧修订不能封存"
+    },
+    {
+      "workflow_id": "compare-layers",
+      "description": "两边卷在同一地址读相同字节时，同时保留不同覆盖类型和来源身份",
+      "observable_failure": "不等卷几何不能默认对齐"
+    },
+    {
+      "workflow_id": "flatten-layer",
+      "description": "祖先中有被遮挡的数据时，仅可见覆盖进入投影",
+      "observable_failure": "无效输入不能生成空层"
+    },
+    {
+      "workflow_id": "trace-block",
+      "description": "父数据被子层遮蔽时，清零须参与首次命中",
+      "observable_failure": "地址必须在卷内"
+    },
+    {
+      "workflow_id": "export-chain",
+      "description": "层包携带有依赖的多层时，基底先于依赖者",
+      "observable_failure": "未知层不生成包"
+    },
+    {
+      "workflow_id": "verify-chain",
+      "description": "正文被改后保留原摘要时，各层摘要与规范内容必须匹配",
+      "observable_failure": "伪造内容不能让现有仓补齐缺失层"
+    },
+    {
+      "workflow_id": "receive-chain",
+      "description": "重收相同内容且可能先有祖先时，利用内容身份逐层检查后原子安装",
+      "observable_failure": "不完整包不会留下可见前缀"
+    },
+    {
+      "workflow_id": "abandon-draft",
+      "description": "工作层放弃而父层仍被其他视图引用时，只清理草稿私有覆盖",
+      "observable_failure": "陈旧修订或封存工作层不能被放弃"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "a1-mask",
+      "task_type": "功能开发",
+      "capability_family": "零与覆盖",
+      "subject": "显式清零",
+      "state": "父数据被子层遮蔽",
+      "invariant": "清零须参与首次命中",
+      "observable": "零块来源仍指向顶层",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ],
+      "extension_seam_id": "mask"
+    },
+    {
+      "id": "a1-branch",
+      "task_type": "功能开发",
+      "capability_family": "分岔",
+      "subject": "分岔",
+      "state": "两条封存链共享底层",
+      "invariant": "共享的父对象身份与各自覆盖独立",
+      "observable": "打开任一侧不改变另一侧来源",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/store/layer_table.py",
+        "stratagauge/view/compare.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/store/layer_table.py",
+          "stratagauge/view/compare.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft",
+        "compare-layers"
+      ],
+      "extension_seam_id": "branch"
+    },
+    {
+      "id": "a1-extent",
+      "task_type": "功能开发",
+      "capability_family": "读窗",
+      "subject": "区间边界",
+      "state": "读取跨稀疏边界或卷末",
+      "invariant": "上界不含且读窗有上限",
+      "observable": "卷末空读和越界响应不同",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/geometry.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/geometry.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range"
+      ],
+      "extension_seam_id": "extent"
+    },
+    {
+      "id": "a1-exports",
+      "task_type": "功能开发",
+      "capability_family": "交接闭包",
+      "subject": "源层导出",
+      "state": "层包携带有依赖的多层",
+      "invariant": "基底先于依赖者",
+      "observable": "另一仓可完全离线解出顶层",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/volume/ancestry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/packet.py",
+          "stratagauge/volume/ancestry.py"
+        ]
+      },
+      "workflow_ids": [
+        "export-chain"
+      ],
+      "extension_seam_id": "exports"
+    },
+    {
+      "id": "a1-root",
+      "task_type": "功能开发",
+      "capability_family": "空卷校验/几何",
+      "subject": "卷边界",
+      "state": "独立卷初始化",
+      "invariant": "未分配读取为零",
+      "observable": "map 有完整卷长",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "new-draft"
+      ],
+      "extension_seam_id": "root"
+    },
+    {
+      "id": "a1-parent",
+      "task_type": "功能开发",
+      "capability_family": "父链与派生",
+      "subject": "父层绑定",
+      "state": "创建派生卷",
+      "invariant": "父子同几何，且父层不可变",
+      "observable": "草稿图显示指定祖先链",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft"
+      ],
+      "extension_seam_id": "parent"
+    },
+    {
+      "id": "a1-guard",
+      "task_type": "功能开发",
+      "capability_family": "修订与事务",
+      "subject": "工作层修订",
+      "state": "观察后发生另一笔编辑",
+      "invariant": "陈旧修改不能落盘",
+      "observable": "冲突后仍可读到当前修订",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/edit.py",
+        "stratagauge/store/database.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/edit.py",
+          "stratagauge/store/database.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ],
+      "extension_seam_id": "guard"
+    },
+    {
+      "id": "a1-ordered",
+      "task_type": "功能开发",
+      "capability_family": "区间操作",
+      "subject": "编辑序列",
+      "state": "一笔内重复触及同地址",
+      "invariant": "后写覆盖前写且失败不留前缀",
+      "observable": "恢复继承后重新看到父层",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "stratagauge/volume/edit.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/edit.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ],
+      "extension_seam_id": "ordered"
+    },
+    {
+      "id": "a1-zero-data",
+      "task_type": "功能开发",
+      "capability_family": "字节与用量",
+      "subject": "全零数据",
+      "state": "实际存放零字节",
+      "invariant": "数据负载用量不能推断自字节值",
+      "observable": "区间类型 data 且负载计费",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "map-volume"
+      ],
+      "extension_seam_id": "zero-data"
+    },
+    {
+      "id": "a1-hole",
+      "task_type": "功能开发",
+      "capability_family": "未分配",
+      "subject": "未分配地址",
+      "state": "沿链遍历没有标记",
+      "invariant": "零读值没有仓内来源",
+      "observable": "追查列表全为继承",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ],
+      "extension_seam_id": "hole"
+    },
+    {
+      "id": "a1-runs",
+      "task_type": "功能开发",
+      "capability_family": "来源条带",
+      "subject": "地址来源条带",
+      "state": "相邻区域命中不同层",
+      "invariant": "仅同来源同种类的连续区段可合并",
+      "observable": "条带可直接复查对应地址",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/runs.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/static/drawing.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/runs.py",
+          "stratagauge/view/inspect.py",
+          "stratagauge/static/drawing.js"
+        ]
+      },
+      "workflow_ids": [
+        "map-volume"
+      ],
+      "extension_seam_id": "runs"
+    },
+    {
+      "id": "a1-identity",
+      "task_type": "功能开发",
+      "capability_family": "封存身份",
+      "subject": "封存层身份",
+      "state": "覆写顺序的历史可变而终态一致",
+      "invariant": "几何、父边、覆盖决定摘要",
+      "observable": "等内容层同身份不重复入仓",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "stratagauge/model/layers.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/layers.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ],
+      "extension_seam_id": "identity"
+    },
+    {
+      "id": "a1-receipt",
+      "task_type": "功能开发",
+      "capability_family": "封存别名",
+      "subject": "封存回执",
+      "state": "工作层封存并清理临时数据",
+      "invariant": "旧工作层入口跟随封存视图",
+      "observable": "草稿地址仍可读原字节",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ],
+      "extension_seam_id": "receipt"
+    },
+    {
+      "id": "a1-projection",
+      "task_type": "功能开发",
+      "capability_family": "可见内容投影",
+      "subject": "独立层投影",
+      "state": "祖先中有被遮挡的数据",
+      "invariant": "仅可见覆盖进入投影",
+      "observable": "独立层从零个祖先恢复同类型",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/view/flatten.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/flatten.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "flatten-layer"
+      ],
+      "extension_seam_id": "projection"
+    },
+    {
+      "id": "a1-drift",
+      "task_type": "功能开发",
+      "capability_family": "版本对照",
+      "subject": "对照读值与来源",
+      "state": "两边卷在同一地址读相同字节",
+      "invariant": "同时保留不同覆盖类型和来源身份",
+      "observable": "对照回报 source 而不是 same",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/compare.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "compare-layers"
+      ],
+      "extension_seam_id": "drift"
+    },
+    {
+      "id": "a1-repeat",
+      "task_type": "功能开发",
+      "capability_family": "跨仓安装",
+      "subject": "已存在层",
+      "state": "重收相同内容且可能先有祖先",
+      "invariant": "利用内容身份逐层检查后原子安装",
+      "observable": "接收后新增计数可为零",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "stratagauge/transfer/receive.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/receive.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ],
+      "extension_seam_id": "repeat"
+    },
+    {
+      "id": "a2-drift",
+      "task_type": "功能优化",
+      "capability_family": "版本对照",
+      "subject": "对照读值与来源",
+      "state": "两边卷在同一地址读相同字节",
+      "invariant": "同时保留不同覆盖类型和来源身份",
+      "observable": "对照回报 source 而不是 same",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/compare.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "compare-layers"
+      ]
+    },
+    {
+      "id": "a2-projection",
+      "task_type": "功能优化",
+      "capability_family": "可见内容投影",
+      "subject": "独立层投影",
+      "state": "祖先中有被遮挡的数据",
+      "invariant": "仅可见覆盖进入投影",
+      "observable": "独立层从零个祖先恢复同类型",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/view/flatten.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/flatten.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "flatten-layer"
+      ]
+    },
+    {
+      "id": "a2-repeat",
+      "task_type": "功能优化",
+      "capability_family": "跨仓安装",
+      "subject": "已存在层",
+      "state": "重收相同内容且可能先有祖先",
+      "invariant": "利用内容身份逐层检查后原子安装",
+      "observable": "接收后新增计数可为零",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "stratagauge/transfer/receive.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/receive.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    },
+    {
+      "id": "a2-parent",
+      "task_type": "功能优化",
+      "capability_family": "父链与派生",
+      "subject": "父层绑定",
+      "state": "创建派生卷",
+      "invariant": "父子同几何，且父层不可变",
+      "observable": "草稿图显示指定祖先链",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft"
+      ]
+    },
+    {
+      "id": "a2-ordered",
+      "task_type": "功能优化",
+      "capability_family": "区间操作",
+      "subject": "编辑序列",
+      "state": "一笔内重复触及同地址",
+      "invariant": "后写覆盖前写且失败不留前缀",
+      "observable": "恢复继承后重新看到父层",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "stratagauge/volume/edit.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/edit.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a2-mask",
+      "task_type": "功能优化",
+      "capability_family": "零与覆盖",
+      "subject": "显式清零",
+      "state": "父数据被子层遮蔽",
+      "invariant": "清零须参与首次命中",
+      "observable": "零块来源仍指向顶层",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a2-zero-data",
+      "task_type": "功能优化",
+      "capability_family": "字节与用量",
+      "subject": "全零数据",
+      "state": "实际存放零字节",
+      "invariant": "数据负载用量不能推断自字节值",
+      "observable": "区间类型 data 且负载计费",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a2-hole",
+      "task_type": "功能优化",
+      "capability_family": "未分配",
+      "subject": "未分配地址",
+      "state": "沿链遍历没有标记",
+      "invariant": "零读值没有仓内来源",
+      "observable": "追查列表全为继承",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a2-runs",
+      "task_type": "功能优化",
+      "capability_family": "来源条带",
+      "subject": "地址来源条带",
+      "state": "相邻区域命中不同层",
+      "invariant": "仅同来源同种类的连续区段可合并",
+      "observable": "条带可直接复查对应地址",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/runs.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/static/drawing.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/runs.py",
+          "stratagauge/view/inspect.py",
+          "stratagauge/static/drawing.js"
+        ]
+      },
+      "workflow_ids": [
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a2-identity",
+      "task_type": "功能优化",
+      "capability_family": "封存身份",
+      "subject": "封存层身份",
+      "state": "覆写顺序的历史可变而终态一致",
+      "invariant": "几何、父边、覆盖决定摘要",
+      "observable": "等内容层同身份不重复入仓",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "stratagauge/model/layers.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/layers.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a2-receipt",
+      "task_type": "功能优化",
+      "capability_family": "封存别名",
+      "subject": "封存回执",
+      "state": "工作层封存并清理临时数据",
+      "invariant": "旧工作层入口跟随封存视图",
+      "observable": "草稿地址仍可读原字节",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a2-exports",
+      "task_type": "功能优化",
+      "capability_family": "交接闭包",
+      "subject": "源层导出",
+      "state": "层包携带有依赖的多层",
+      "invariant": "基底先于依赖者",
+      "observable": "另一仓可完全离线解出顶层",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/volume/ancestry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/packet.py",
+          "stratagauge/volume/ancestry.py"
+        ]
+      },
+      "workflow_ids": [
+        "export-chain"
+      ]
+    },
+    {
+      "id": "a2-import-proof",
+      "task_type": "功能优化",
+      "capability_family": "产物独立核验",
+      "subject": "包核验证据",
+      "state": "正文被改后保留原摘要",
+      "invariant": "各层摘要与规范内容必须匹配",
+      "observable": "返回摘要错误且目录不变化",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "stratagauge/transfer/decode.py",
+        "stratagauge/transfer/packet.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/decode.py",
+          "stratagauge/transfer/packet.py"
+        ]
+      },
+      "workflow_ids": [
+        "verify-chain"
+      ]
+    },
+    {
+      "id": "a2-extent",
+      "task_type": "功能优化",
+      "capability_family": "读窗",
+      "subject": "区间边界",
+      "state": "读取跨稀疏边界或卷末",
+      "invariant": "上界不含且读窗有上限",
+      "observable": "卷末空读和越界响应不同",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/geometry.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/geometry.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range"
+      ]
+    },
+    {
+      "id": "a2-retire",
+      "task_type": "功能优化",
+      "capability_family": "草稿清理",
+      "subject": "终止态",
+      "state": "工作层放弃而父层仍被其他视图引用",
+      "invariant": "只清理草稿私有覆盖",
+      "observable": "父层可读、放弃稿冲突",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/store/draft_table.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/store/draft_table.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "abandon-draft"
+      ]
+    },
+    {
+      "id": "a3-runs",
+      "task_type": "代码重构",
+      "capability_family": "来源条带",
+      "subject": "地址来源条带",
+      "state": "相邻区域命中不同层",
+      "invariant": "仅同来源同种类的连续区段可合并",
+      "observable": "条带可直接复查对应地址",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/runs.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/static/drawing.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/runs.py",
+          "stratagauge/view/inspect.py",
+          "stratagauge/static/drawing.js"
+        ]
+      },
+      "workflow_ids": [
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a3-parent",
+      "task_type": "代码重构",
+      "capability_family": "父链与派生",
+      "subject": "父层绑定",
+      "state": "创建派生卷",
+      "invariant": "父子同几何，且父层不可变",
+      "observable": "草稿图显示指定祖先链",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft"
+      ]
+    },
+    {
+      "id": "a3-ordered",
+      "task_type": "代码重构",
+      "capability_family": "区间操作",
+      "subject": "编辑序列",
+      "state": "一笔内重复触及同地址",
+      "invariant": "后写覆盖前写且失败不留前缀",
+      "observable": "恢复继承后重新看到父层",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "stratagauge/volume/edit.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/edit.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a3-mask",
+      "task_type": "代码重构",
+      "capability_family": "零与覆盖",
+      "subject": "显式清零",
+      "state": "父数据被子层遮蔽",
+      "invariant": "清零须参与首次命中",
+      "observable": "零块来源仍指向顶层",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a3-hole",
+      "task_type": "代码重构",
+      "capability_family": "未分配",
+      "subject": "未分配地址",
+      "state": "沿链遍历没有标记",
+      "invariant": "零读值没有仓内来源",
+      "observable": "追查列表全为继承",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a3-guard",
+      "task_type": "代码重构",
+      "capability_family": "修订与事务",
+      "subject": "工作层修订",
+      "state": "观察后发生另一笔编辑",
+      "invariant": "陈旧修改不能落盘",
+      "observable": "冲突后仍可读到当前修订",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/edit.py",
+        "stratagauge/store/database.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/edit.py",
+          "stratagauge/store/database.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a3-zero-data",
+      "task_type": "代码重构",
+      "capability_family": "字节与用量",
+      "subject": "全零数据",
+      "state": "实际存放零字节",
+      "invariant": "数据负载用量不能推断自字节值",
+      "observable": "区间类型 data 且负载计费",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a3-identity",
+      "task_type": "代码重构",
+      "capability_family": "封存身份",
+      "subject": "封存层身份",
+      "state": "覆写顺序的历史可变而终态一致",
+      "invariant": "几何、父边、覆盖决定摘要",
+      "observable": "等内容层同身份不重复入仓",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "stratagauge/model/layers.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/layers.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a3-receipt",
+      "task_type": "代码重构",
+      "capability_family": "封存别名",
+      "subject": "封存回执",
+      "state": "工作层封存并清理临时数据",
+      "invariant": "旧工作层入口跟随封存视图",
+      "observable": "草稿地址仍可读原字节",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a3-drift",
+      "task_type": "代码重构",
+      "capability_family": "版本对照",
+      "subject": "对照读值与来源",
+      "state": "两边卷在同一地址读相同字节",
+      "invariant": "同时保留不同覆盖类型和来源身份",
+      "observable": "对照回报 source 而不是 same",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/compare.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "compare-layers"
+      ]
+    },
+    {
+      "id": "a3-projection",
+      "task_type": "代码重构",
+      "capability_family": "可见内容投影",
+      "subject": "独立层投影",
+      "state": "祖先中有被遮挡的数据",
+      "invariant": "仅可见覆盖进入投影",
+      "observable": "独立层从零个祖先恢复同类型",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/view/flatten.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/flatten.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "flatten-layer"
+      ]
+    },
+    {
+      "id": "a3-exports",
+      "task_type": "代码重构",
+      "capability_family": "交接闭包",
+      "subject": "源层导出",
+      "state": "层包携带有依赖的多层",
+      "invariant": "基底先于依赖者",
+      "observable": "另一仓可完全离线解出顶层",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/volume/ancestry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/packet.py",
+          "stratagauge/volume/ancestry.py"
+        ]
+      },
+      "workflow_ids": [
+        "export-chain"
+      ]
+    },
+    {
+      "id": "a3-import-proof",
+      "task_type": "代码重构",
+      "capability_family": "产物独立核验",
+      "subject": "包核验证据",
+      "state": "正文被改后保留原摘要",
+      "invariant": "各层摘要与规范内容必须匹配",
+      "observable": "返回摘要错误且目录不变化",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "stratagauge/transfer/decode.py",
+        "stratagauge/transfer/packet.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/decode.py",
+          "stratagauge/transfer/packet.py"
+        ]
+      },
+      "workflow_ids": [
+        "verify-chain"
+      ]
+    },
+    {
+      "id": "a3-repeat",
+      "task_type": "代码重构",
+      "capability_family": "跨仓安装",
+      "subject": "已存在层",
+      "state": "重收相同内容且可能先有祖先",
+      "invariant": "利用内容身份逐层检查后原子安装",
+      "observable": "接收后新增计数可为零",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "stratagauge/transfer/receive.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/receive.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    },
+    {
+      "id": "a3-extent",
+      "task_type": "代码重构",
+      "capability_family": "读窗",
+      "subject": "区间边界",
+      "state": "读取跨稀疏边界或卷末",
+      "invariant": "上界不含且读窗有上限",
+      "observable": "卷末空读和越界响应不同",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/geometry.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/geometry.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range"
+      ]
+    },
+    {
+      "id": "a4-zero-data",
+      "task_type": "质量保障",
+      "capability_family": "字节与用量",
+      "subject": "全零数据",
+      "state": "实际存放零字节",
+      "invariant": "数据负载用量不能推断自字节值",
+      "observable": "区间类型 data 且负载计费",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a4-root",
+      "task_type": "质量保障",
+      "capability_family": "空卷校验/几何",
+      "subject": "卷边界",
+      "state": "独立卷初始化",
+      "invariant": "未分配读取为零",
+      "observable": "map 有完整卷长",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "new-draft"
+      ]
+    },
+    {
+      "id": "a4-parent",
+      "task_type": "质量保障",
+      "capability_family": "父链与派生",
+      "subject": "父层绑定",
+      "state": "创建派生卷",
+      "invariant": "父子同几何，且父层不可变",
+      "observable": "草稿图显示指定祖先链",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft"
+      ]
+    },
+    {
+      "id": "a4-guard",
+      "task_type": "质量保障",
+      "capability_family": "修订与事务",
+      "subject": "工作层修订",
+      "state": "观察后发生另一笔编辑",
+      "invariant": "陈旧修改不能落盘",
+      "observable": "冲突后仍可读到当前修订",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/edit.py",
+        "stratagauge/store/database.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/edit.py",
+          "stratagauge/store/database.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a4-ordered",
+      "task_type": "质量保障",
+      "capability_family": "区间操作",
+      "subject": "编辑序列",
+      "state": "一笔内重复触及同地址",
+      "invariant": "后写覆盖前写且失败不留前缀",
+      "observable": "恢复继承后重新看到父层",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "stratagauge/volume/edit.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/edit.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a4-mask",
+      "task_type": "质量保障",
+      "capability_family": "零与覆盖",
+      "subject": "显式清零",
+      "state": "父数据被子层遮蔽",
+      "invariant": "清零须参与首次命中",
+      "observable": "零块来源仍指向顶层",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a4-hole",
+      "task_type": "质量保障",
+      "capability_family": "未分配",
+      "subject": "未分配地址",
+      "state": "沿链遍历没有标记",
+      "invariant": "零读值没有仓内来源",
+      "observable": "追查列表全为继承",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a4-runs",
+      "task_type": "质量保障",
+      "capability_family": "来源条带",
+      "subject": "地址来源条带",
+      "state": "相邻区域命中不同层",
+      "invariant": "仅同来源同种类的连续区段可合并",
+      "observable": "条带可直接复查对应地址",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/runs.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/static/drawing.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/runs.py",
+          "stratagauge/view/inspect.py",
+          "stratagauge/static/drawing.js"
+        ]
+      },
+      "workflow_ids": [
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a4-identity",
+      "task_type": "质量保障",
+      "capability_family": "封存身份",
+      "subject": "封存层身份",
+      "state": "覆写顺序的历史可变而终态一致",
+      "invariant": "几何、父边、覆盖决定摘要",
+      "observable": "等内容层同身份不重复入仓",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "stratagauge/model/layers.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/layers.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a4-receipt",
+      "task_type": "质量保障",
+      "capability_family": "封存别名",
+      "subject": "封存回执",
+      "state": "工作层封存并清理临时数据",
+      "invariant": "旧工作层入口跟随封存视图",
+      "observable": "草稿地址仍可读原字节",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a4-drift",
+      "task_type": "质量保障",
+      "capability_family": "版本对照",
+      "subject": "对照读值与来源",
+      "state": "两边卷在同一地址读相同字节",
+      "invariant": "同时保留不同覆盖类型和来源身份",
+      "observable": "对照回报 source 而不是 same",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/compare.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "compare-layers"
+      ]
+    },
+    {
+      "id": "a4-projection",
+      "task_type": "质量保障",
+      "capability_family": "可见内容投影",
+      "subject": "独立层投影",
+      "state": "祖先中有被遮挡的数据",
+      "invariant": "仅可见覆盖进入投影",
+      "observable": "独立层从零个祖先恢复同类型",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/view/flatten.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/flatten.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "flatten-layer"
+      ]
+    },
+    {
+      "id": "a4-import-proof",
+      "task_type": "质量保障",
+      "capability_family": "产物独立核验",
+      "subject": "包核验证据",
+      "state": "正文被改后保留原摘要",
+      "invariant": "各层摘要与规范内容必须匹配",
+      "observable": "返回摘要错误且目录不变化",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "stratagauge/transfer/decode.py",
+        "stratagauge/transfer/packet.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/decode.py",
+          "stratagauge/transfer/packet.py"
+        ]
+      },
+      "workflow_ids": [
+        "verify-chain"
+      ]
+    },
+    {
+      "id": "a4-repeat",
+      "task_type": "质量保障",
+      "capability_family": "跨仓安装",
+      "subject": "已存在层",
+      "state": "重收相同内容且可能先有祖先",
+      "invariant": "利用内容身份逐层检查后原子安装",
+      "observable": "接收后新增计数可为零",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "stratagauge/transfer/receive.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/receive.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    },
+    {
+      "id": "a4-extent",
+      "task_type": "质量保障",
+      "capability_family": "读窗",
+      "subject": "区间边界",
+      "state": "读取跨稀疏边界或卷末",
+      "invariant": "上界不含且读窗有上限",
+      "observable": "卷末空读和越界响应不同",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/geometry.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/geometry.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range"
+      ]
+    },
+    {
+      "id": "a4-restart",
+      "task_type": "质量保障",
+      "capability_family": "持久性",
+      "subject": "接收后重启",
+      "state": "客户端无需保留先前会话",
+      "invariant": "已提交层闭包独立于请求",
+      "observable": "重启后读取相同块",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "stratagauge/store/database.py",
+        "stratagauge/transfer/receive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/store/database.py",
+          "stratagauge/transfer/receive.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    },
+    {
+      "id": "a5-restart",
+      "task_type": "技术讨论",
+      "capability_family": "持久性",
+      "subject": "接收后重启",
+      "state": "客户端无需保留先前会话",
+      "invariant": "已提交层闭包独立于请求",
+      "observable": "重启后读取相同块",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "stratagauge/store/database.py",
+        "stratagauge/transfer/receive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/store/database.py",
+          "stratagauge/transfer/receive.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    },
+    {
+      "id": "a5-root",
+      "task_type": "技术讨论",
+      "capability_family": "空卷校验/几何",
+      "subject": "卷边界",
+      "state": "独立卷初始化",
+      "invariant": "未分配读取为零",
+      "observable": "map 有完整卷长",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "new-draft"
+      ]
+    },
+    {
+      "id": "a5-parent",
+      "task_type": "技术讨论",
+      "capability_family": "父链与派生",
+      "subject": "父层绑定",
+      "state": "创建派生卷",
+      "invariant": "父子同几何，且父层不可变",
+      "observable": "草稿图显示指定祖先链",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/volume/ancestry.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/ancestry.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "fork-draft"
+      ]
+    },
+    {
+      "id": "a5-guard",
+      "task_type": "技术讨论",
+      "capability_family": "修订与事务",
+      "subject": "工作层修订",
+      "state": "观察后发生另一笔编辑",
+      "invariant": "陈旧修改不能落盘",
+      "observable": "冲突后仍可读到当前修订",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/edit.py",
+        "stratagauge/store/database.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/edit.py",
+          "stratagauge/store/database.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a5-ordered",
+      "task_type": "技术讨论",
+      "capability_family": "区间操作",
+      "subject": "编辑序列",
+      "state": "一笔内重复触及同地址",
+      "invariant": "后写覆盖前写且失败不留前缀",
+      "observable": "恢复继承后重新看到父层",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "stratagauge/volume/edit.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/edit.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "edit-draft"
+      ]
+    },
+    {
+      "id": "a5-mask",
+      "task_type": "技术讨论",
+      "capability_family": "零与覆盖",
+      "subject": "显式清零",
+      "state": "父数据被子层遮蔽",
+      "invariant": "清零须参与首次命中",
+      "observable": "零块来源仍指向顶层",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a5-zero-data",
+      "task_type": "技术讨论",
+      "capability_family": "字节与用量",
+      "subject": "全零数据",
+      "state": "实际存放零字节",
+      "invariant": "数据负载用量不能推断自字节值",
+      "observable": "区间类型 data 且负载计费",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "stratagauge/model/marks.py",
+        "stratagauge/view/inspect.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/marks.py",
+          "stratagauge/view/inspect.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a5-hole",
+      "task_type": "技术讨论",
+      "capability_family": "未分配",
+      "subject": "未分配地址",
+      "state": "沿链遍历没有标记",
+      "invariant": "零读值没有仓内来源",
+      "observable": "追查列表全为继承",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "stratagauge/view/resolver.py",
+        "stratagauge/view/trace.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/resolver.py",
+          "stratagauge/view/trace.py"
+        ]
+      },
+      "workflow_ids": [
+        "read-range",
+        "trace-block"
+      ]
+    },
+    {
+      "id": "a5-runs",
+      "task_type": "技术讨论",
+      "capability_family": "来源条带",
+      "subject": "地址来源条带",
+      "state": "相邻区域命中不同层",
+      "invariant": "仅同来源同种类的连续区段可合并",
+      "observable": "条带可直接复查对应地址",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/runs.py",
+        "stratagauge/view/inspect.py",
+        "stratagauge/static/drawing.js"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/runs.py",
+          "stratagauge/view/inspect.py",
+          "stratagauge/static/drawing.js"
+        ]
+      },
+      "workflow_ids": [
+        "map-volume"
+      ]
+    },
+    {
+      "id": "a5-identity",
+      "task_type": "技术讨论",
+      "capability_family": "封存身份",
+      "subject": "封存层身份",
+      "state": "覆写顺序的历史可变而终态一致",
+      "invariant": "几何、父边、覆盖决定摘要",
+      "observable": "等内容层同身份不重复入仓",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "stratagauge/model/layers.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/model/layers.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a5-receipt",
+      "task_type": "技术讨论",
+      "capability_family": "封存别名",
+      "subject": "封存回执",
+      "state": "工作层封存并清理临时数据",
+      "invariant": "旧工作层入口跟随封存视图",
+      "observable": "草稿地址仍可读原字节",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/volume/lifecycle.py",
+        "stratagauge/volume/working_view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/volume/lifecycle.py",
+          "stratagauge/volume/working_view.py"
+        ]
+      },
+      "workflow_ids": [
+        "seal-layer"
+      ]
+    },
+    {
+      "id": "a5-drift",
+      "task_type": "技术讨论",
+      "capability_family": "版本对照",
+      "subject": "对照读值与来源",
+      "state": "两边卷在同一地址读相同字节",
+      "invariant": "同时保留不同覆盖类型和来源身份",
+      "observable": "对照回报 source 而不是 same",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "stratagauge/view/compare.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/compare.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "compare-layers"
+      ]
+    },
+    {
+      "id": "a5-projection",
+      "task_type": "技术讨论",
+      "capability_family": "可见内容投影",
+      "subject": "独立层投影",
+      "state": "祖先中有被遮挡的数据",
+      "invariant": "仅可见覆盖进入投影",
+      "observable": "独立层从零个祖先恢复同类型",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "stratagauge/view/flatten.py",
+        "stratagauge/view/resolver.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/view/flatten.py",
+          "stratagauge/view/resolver.py"
+        ]
+      },
+      "workflow_ids": [
+        "flatten-layer"
+      ]
+    },
+    {
+      "id": "a5-exports",
+      "task_type": "技术讨论",
+      "capability_family": "交接闭包",
+      "subject": "源层导出",
+      "state": "层包携带有依赖的多层",
+      "invariant": "基底先于依赖者",
+      "observable": "另一仓可完全离线解出顶层",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "stratagauge/transfer/packet.py",
+        "stratagauge/volume/ancestry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/packet.py",
+          "stratagauge/volume/ancestry.py"
+        ]
+      },
+      "workflow_ids": [
+        "export-chain"
+      ]
+    },
+    {
+      "id": "a5-import-proof",
+      "task_type": "技术讨论",
+      "capability_family": "产物独立核验",
+      "subject": "包核验证据",
+      "state": "正文被改后保留原摘要",
+      "invariant": "各层摘要与规范内容必须匹配",
+      "observable": "返回摘要错误且目录不变化",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "stratagauge/transfer/decode.py",
+        "stratagauge/transfer/packet.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/decode.py",
+          "stratagauge/transfer/packet.py"
+        ]
+      },
+      "workflow_ids": [
+        "verify-chain"
+      ]
+    },
+    {
+      "id": "a5-repeat",
+      "task_type": "技术讨论",
+      "capability_family": "跨仓安装",
+      "subject": "已存在层",
+      "state": "重收相同内容且可能先有祖先",
+      "invariant": "利用内容身份逐层检查后原子安装",
+      "observable": "接收后新增计数可为零",
+      "primary_mechanism": "idempotency",
+      "source_anchors": [
+        "stratagauge/transfer/receive.py",
+        "stratagauge/store/layer_table.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "stratagauge/transfer/receive.py",
+          "stratagauge/store/layer_table.py"
+        ]
+      },
+      "workflow_ids": [
+        "receive-chain"
+      ]
+    }
+  ]
+}

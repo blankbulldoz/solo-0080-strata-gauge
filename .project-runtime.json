@@ -1,0 +1,66 @@
+{
+  "language": "Python + HTML/CSS/JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "build_command": "python3 -m compileall -q stratagauge examples",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "new-draft",
+      "command": "python3 -m examples.fieldwalk new-draft"
+    },
+    {
+      "workflow_id": "fork-draft",
+      "command": "python3 -m examples.fieldwalk fork-draft"
+    },
+    {
+      "workflow_id": "edit-draft",
+      "command": "python3 -m examples.fieldwalk edit-draft"
+    },
+    {
+      "workflow_id": "read-range",
+      "command": "python3 -m examples.fieldwalk read-range"
+    },
+    {
+      "workflow_id": "map-volume",
+      "command": "python3 -m examples.fieldwalk map-volume"
+    },
+    {
+      "workflow_id": "seal-layer",
+      "command": "python3 -m examples.fieldwalk seal-layer"
+    },
+    {
+      "workflow_id": "compare-layers",
+      "command": "python3 -m examples.fieldwalk compare-layers"
+    },
+    {
+      "workflow_id": "flatten-layer",
+      "command": "python3 -m examples.fieldwalk flatten-layer"
+    },
+    {
+      "workflow_id": "trace-block",
+      "command": "python3 -m examples.fieldwalk trace-block"
+    },
+    {
+      "workflow_id": "export-chain",
+      "command": "python3 -m examples.fieldwalk export-chain"
+    },
+    {
+      "workflow_id": "verify-chain",
+      "command": "python3 -m examples.fieldwalk verify-chain"
+    },
+    {
+      "workflow_id": "receive-chain",
+      "command": "python3 -m examples.fieldwalk receive-chain"
+    },
+    {
+      "workflow_id": "abandon-draft",
+      "command": "python3 -m examples.fieldwalk abandon-draft"
+    }
+  ]
+}
