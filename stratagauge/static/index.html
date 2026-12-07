@@ -50,7 +50,7 @@
     <form id="fork" hidden><label>派生卷名<input name="label" maxlength="64" required></label><button class="primary">从当前层派生</button></form>
     <form id="edit" hidden><label>操作<select name="kind"><option value="data">覆写数据</option><option value="zero">显式清零</option><option value="inherit">恢复继承</option></select></label><label>起始块<input name="start" type="number" min="0" value="0" required></label><label id="countField" hidden>块数<input name="count" type="number" min="1" value="1"></label><label id="dataField">数据（512 字节十六进制）<textarea name="hex" rows="5"></textarea></label><button class="primary">应用</button></form>
     <form id="finish" hidden><p id="finishMessage"></p><button class="primary">确认</button></form>
-    <form id="receive" hidden><label>层链 JSON <input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
+    <form id="receive" hidden><label>层链 JSON（格式 1 完整包，或带 base 边界的格式 2 轻量包）<input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
     <form id="compare" hidden><label>左层<select name="left" required></select></label><label>右层<select name="right" required></select></label><button class="primary">对比整卷</button></form>
     <div id="panelResult" role="status"></div>
   </dialog>

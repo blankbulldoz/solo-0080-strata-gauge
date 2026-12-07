@@ -351,6 +351,27 @@
       "verification": "python3 -m examples.fieldwalk receive-chain"
     },
     {
+      "id": "incremental-handoff",
+      "name": "轻量后缀交接",
+      "entry": "GET /api/layers/{id}/suffix?base=... 与 POST /api/packets/receive（格式 2）",
+      "steps": [
+        "接收仓目录声明已有完整祖先边界",
+        "发送侧按边界导出缺失后缀并计量省下块负载",
+        "接收侧证明边界身份与整段祖先可读后事务安装",
+        "缺口拒绝并指引格式 1 完整包恢复"
+      ],
+      "success": "暖仓只收后缀、重送新增为零，字节与来源一致",
+      "failure": "缺/残祖先返回 ancestry_gap 且不留半链，完整包可恢复",
+      "module_ids": [
+        "http",
+        "layer-model",
+        "handoff",
+        "repository",
+        "lineage"
+      ],
+      "verification": "python3 -m examples.fieldwalk incremental-handoff"
+    },
+    {
       "id": "abandon-draft",
       "name": "放弃工作层",
       "entry": "POST /api/drafts/{id}/abandon",

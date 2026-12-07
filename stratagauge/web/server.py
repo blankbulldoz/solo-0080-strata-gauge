@@ -49,7 +49,10 @@ class Handler(BaseHTTPRequestHandler):
             body = request_body(self.headers, self.rfile, parsed.path) if method == 'POST' else None
             status, reply, headers = route_request(self.server.database, method, parsed.path, parsed.query, body)
         except GaugeError as exc:
-            status, reply, headers = exc.status, {'error': exc.code, 'message': str(exc)}, {}
+            reply = {'error': exc.code, 'message': str(exc)}
+            if exc.details:
+                reply.update(exc.details)
+            status, reply, headers = exc.status, reply, {}
         except sqlite3.OperationalError as exc:
             if getattr(exc, 'sqlite_errorcode', 0) & 255 not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                 raise

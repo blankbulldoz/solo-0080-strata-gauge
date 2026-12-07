@@ -71,12 +71,23 @@ export function bindActions(desk) {
     const file = data.get('packet');
     if (!file.size || file.size > 112 * 1024 * 1024) throw new Error('交接文件为空或超出 112 MiB。');
     const result = await call(`/api/packets/${mode}`, await file.text());
-    const message = `顶层 ${short(result.tip)} · ${result.layers} 层 · ${result.marks} 个覆盖项`;
+    const detail = `顶层 ${short(result.tip)} · ${result.layers} 层 · ${result.marks} 个覆盖项`;
     if (mode === 'verify') {
-      note(panelResult, `核验通过 · ${message}`);
+      let message = `核验通过 · ${detail}`;
+      if (result.version === 2) {
+        message += ` · 格式 2 轻量后缀，边界 ${short(result.base)}，`
+          + `${result.boundary?.prefix_layers ?? 0} 层祖先已证明可读`;
+      }
+      note(panelResult, message);
       return null;
     }
-    return ['layers', result.tip, `新增 ${result.added} 层 · ${message}`];
+    if (result.version === 2) {
+      const boundary = result.boundary || {};
+      return ['layers', result.tip,
+        `轻量接收完成 · 边界 ${short(result.base)}（${boundary.prefix_layers ?? 0} 层祖先可读）· `
+        + `后缀 ${result.layers} 层 · 新增 ${result.added} 层 · ${result.marks} 个覆盖项`];
+    }
+    return ['layers', result.tip, `新增 ${result.added} 层 · ${detail}`];
   }
 
   for (const form of forms) form.addEventListener('submit', async event => {

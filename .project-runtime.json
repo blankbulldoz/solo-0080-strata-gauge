@@ -59,6 +59,10 @@
       "command": "python3 -m examples.fieldwalk receive-chain"
     },
     {
+      "workflow_id": "incremental-handoff",
+      "command": "python3 -m examples.fieldwalk incremental-handoff"
+    },
+    {
       "workflow_id": "abandon-draft",
       "command": "python3 -m examples.fieldwalk abandon-draft"
     }

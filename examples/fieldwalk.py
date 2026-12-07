@@ -147,6 +147,11 @@ def verify_flow(name, call, baseline, previous, top, destination):
         if name == 'receive-chain':
             with desk(destination) as restarted:
                 assert restarted(final + '/read?start=8&count=1')['rows'][0]['hex'] == OTHER
+    elif name == 'incremental-handoff':
+        # 轻量格式 2 后缀交接的完整双仓演练（共同基底 + 双分支 + 缺口恢复），
+        # 场景与断言集中在 examples/handoff_lab.py，自带临时仓与真实 HTTP 服务。
+        from examples.handoff_lab import run
+        run(verbose=False)
     elif name == 'abandon-draft':
         new = call('/drafts', {'parent': top, 'label': '放弃演练'}, 201)
         path = f"/drafts/{new['id']}"
@@ -158,7 +163,8 @@ def verify_flow(name, call, baseline, previous, top, destination):
 
 
 FLOWS = ('new-draft', 'fork-draft', 'edit-draft', 'read-range', 'map-volume', 'seal-layer', 'compare-layers',
-         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain', 'abandon-draft')
+         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain',
+         'incremental-handoff', 'abandon-draft')
 
 
 def main():

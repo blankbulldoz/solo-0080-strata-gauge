@@ -1,8 +1,9 @@
 class GaugeError(Exception):
-    def __init__(self, message, code='invalid', status=400):
+    def __init__(self, message, code='invalid', status=400, details=None):
         super().__init__(message)
         self.code = code
         self.status = status
+        self.details = details
 
 
 def missing(kind):
