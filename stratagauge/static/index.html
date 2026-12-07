@@ -15,6 +15,7 @@
       <button data-panel="create" class="primary">新建工作卷</button>
       <button data-panel="receive">交接接收</button>
       <button data-panel="compare">封存对比</button>
+      <button data-panel="layout">布局规划</button>
       <span id="status" role="status"></span>
     </nav>
     <div class="layout">
@@ -52,6 +53,7 @@
     <form id="finish" hidden><p id="finishMessage"></p><button class="primary">确认</button></form>
     <form id="receive" hidden><label>层链 JSON <input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
     <form id="compare" hidden><label>左层<select name="left" required></select></label><label>右层<select name="right" required></select></label><button class="primary">对比整卷</button></form>
+    <form id="layout" hidden><div class="tips" id="layoutTips"></div><label>预算（字节）<input name="budget" type="number" min="0" value="4096" required></label><button class="primary">规划布局</button></form>
     <div id="panelResult" role="status"></div>
   </dialog>
 </body>

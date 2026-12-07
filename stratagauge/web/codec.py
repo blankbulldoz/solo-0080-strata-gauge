@@ -22,7 +22,7 @@ def reject_constant(value):
 def request_body(headers, stream, path):
     if headers.get_content_type() != 'application/json':
         raise GaugeError('请提交 JSON 请求。', 'content_type', 415)
-    limit = MAX_PACKET_BYTES if path.startswith('/api/packets/') else MAX_COMMAND_BYTES
+    limit = MAX_PACKET_BYTES if path.startswith(('/api/packets/', '/api/layout/')) else MAX_COMMAND_BYTES
     try:
         length = int(headers.get('Content-Length', ''))
     except ValueError as exc:

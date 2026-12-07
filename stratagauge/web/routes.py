@@ -3,6 +3,7 @@ from urllib.parse import parse_qs
 
 from ..model.errors import missing
 from ..store.layer_table import Layers
+from ..transfer.layout import build_bundle, bundle_summary, check_bundle, plan_layout, receive_bundle
 from ..transfer.packet import export_chain, summary, verify
 from ..transfer.receive import receive
 from . import volumes
@@ -16,6 +17,15 @@ def route_request(database, method, path, query, body):
         if path.endswith('/verify'):
             return 200, summary(*verify(body)), {}
         return 200, receive(database, body), {}
+    if method == 'POST' and path in ('/api/layout/verify', '/api/layout/receive'):
+        if path.endswith('/verify'):
+            return 200, bundle_summary(*check_bundle(body)), {}
+        return 200, receive_bundle(database, body), {}
+    if method == 'POST' and path in ('/api/layout/plan', '/api/layout/bundle'):
+        with database.transaction() as conn:
+            if path.endswith('/plan'):
+                return 200, plan_layout(Layers(conn), body), {}
+            return 200, build_bundle(Layers(conn), body), {}
     with database.transaction(write=method == 'POST' and path != '/api/compare') as conn:
         if method == 'GET' and path == '/api/inventory':
             return 200, volumes.inventory(conn), {}

@@ -1,7 +1,7 @@
 import {call, note} from './requests.js';
-import {drawCompare, node, short} from './drawing.js';
+import {drawCompare, drawPlan, node, short} from './drawing.js';
 
-const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比'};
+const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比', layout: '冷库布局规划'};
 
 export function bindActions(desk) {
   const dialog = document.querySelector('#panel');
@@ -30,6 +30,20 @@ export function bindActions(desk) {
           return option;
         }));
       }
+    }
+    if (mode === 'layout') {
+      const host = document.querySelector('#layoutTips');
+      const layers = desk.layers();
+      host.replaceChildren(...(layers.length ? layers : []).map(layer => {
+        const label = node('label');
+        const box = node('input');
+        box.type = 'checkbox';
+        box.name = 'tip';
+        box.value = layer.id;
+        label.append(box, document.createTextNode(`${short(layer.id)} · ${layer.blocks} 块`));
+        return label;
+      }));
+      if (!layers.length) host.append(node('p', '仓内暂无封存层。'));
     }
     dialog.showModal();
   }
@@ -68,9 +82,27 @@ export function bindActions(desk) {
       drawCompare(panelResult, result);
       return null;
     }
+    if (form === 'layout') {
+      const result = await call('/api/layout/plan', {tips: data.getAll('tip'), budget: Number(data.get('budget'))});
+      drawPlan(panelResult, result);
+      return null;
+    }
     const file = data.get('packet');
     if (!file.size || file.size > 112 * 1024 * 1024) throw new Error('交接文件为空或超出 112 MiB。');
-    const result = await call(`/api/packets/${mode}`, await file.text());
+    const text = await file.text();
+    let layout = false;
+    try {
+      layout = JSON.parse(text).format === 'stratagauge-layout';
+    } catch {}
+    const result = await call(`/api/${layout ? 'layout' : 'packets'}/${mode}`, text);
+    if (layout) {
+      const message = `${result.volumes.length} 卷 · ${result.layers} 层 · ${result.marks} 个覆盖项`;
+      if (mode === 'verify') {
+        note(panelResult, `核验通过 · ${message}`);
+        return null;
+      }
+      return ['layers', result.volumes[0].recovered, `新增 ${result.added} 层 · ${message}`];
+    }
     const message = `顶层 ${short(result.tip)} · ${result.layers} 层 · ${result.marks} 个覆盖项`;
     if (mode === 'verify') {
       note(panelResult, `核验通过 · ${message}`);

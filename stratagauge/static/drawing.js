@@ -1,4 +1,5 @@
 const labels = {data: '数据', zero: '显式清零', hole: '未分配', inherit: '继承', bytes: '读值不同', source: '读值相同 · 来源不同', same: '相同'};
+const layoutLabels = {chain: '保留祖先链', flat: '扁平封存'};
 export const stateLabels = {open: '编辑中', sealed: '已封存', abandoned: '已放弃'};
 export const short = key => key?.slice(0, 12) || '—';
 
@@ -78,4 +79,21 @@ export function drawCompare(target, result) {
     for (const value of [`[${run.start}, ${run.start + run.count})`, labels[run.relation], formatSource(run.left), formatSource(run.right)]) row.append(node('td', value));
   }
   target.replaceChildren(node('p', `读值变化 ${result.counts.bytes} 块 · 仅来源变化 ${result.counts.source} 块`), table);
+}
+
+export function drawPlan(target, result) {
+  const part = result.composition;
+  const head = node('p', `${result.fits ? '预算内可恢复' : '超出预算 · 最低所需'} ${result.total} 字节 / 预算 ${result.budget} 字节` +
+    `（摘要 ${part.summaries}×64 + 覆盖 ${part.marks}×16 + 数据 ${part.data}×512）`);
+  const table = node('table');
+  const titles = table.createTHead().insertRow();
+  for (const title of ['交接顶层', '布局', '恢复卷', '层数', '祖先链 / 扁平']) titles.append(node('th', title));
+  const body = table.createTBody();
+  for (const volume of result.volumes) {
+    const row = body.insertRow();
+    const cells = [short(volume.tip), layoutLabels[volume.layout], short(volume.recovered),
+      volume.layers, `${volume.chain_bytes} / ${volume.flat_bytes} 字节`];
+    for (const value of cells) row.append(node('td', String(value)));
+  }
+  target.replaceChildren(head, table);
 }
