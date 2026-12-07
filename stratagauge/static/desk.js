@@ -1,5 +1,5 @@
 import {call, note} from './requests.js';
-import {drawInventory, drawMap, drawRead, drawTrace, node, short, stateLabels} from './drawing.js';
+import {drawInventory, drawLocate, drawMap, drawRead, drawTrace, node, short, stateLabels} from './drawing.js';
 import {bindActions} from './actions.js';
 
 const $ = selector => document.querySelector(selector);
@@ -57,17 +57,23 @@ async function open(kind, key) {
   $('#volumeTitle').title = key;
   $('#volumeState').textContent = kind === 'drafts' ? `${stateLabels[row.state]} · 修订 ${row.revision}` : '已封存 · 只读';
   controls(kind, row);
+  $('#locateSection').hidden = kind !== 'layers';
   drawMap(result, run => {
     $('#readForm').elements.start.value = run.start;
     $('#readForm').elements.count.value = Math.min(run.count, 64);
     $('#traceForm').elements.lba.value = run.start;
+    $('#locateForm').elements.start.value = run.start * 512;
+    $('#locateForm').elements.count.value = run.count * 512;
     $('#traceForm').requestSubmit();
   });
   $('#readForm').elements.start.value = 0;
   $('#readForm').elements.count.value = Math.min(4, row.blocks);
   $('#traceForm').elements.lba.value = 0;
+  $('#locateForm').elements.start.value = 0;
+  $('#locateForm').elements.count.value = row.blocks * 512;
   $('#reading').replaceChildren();
   $('#tracing').replaceChildren();
+  $('#locating').replaceChildren();
   inventory();
 }
 
@@ -78,7 +84,7 @@ async function refresh(kind, key, message) {
   note($('#status'), message ?? '');
 }
 
-for (const [name, output, draw] of [['read', '#reading', drawRead], ['trace', '#tracing', drawTrace]]) {
+for (const [name, output, draw] of [['read', '#reading', drawRead], ['trace', '#tracing', drawTrace], ['locate', '#locating', drawLocate]]) {
   $(`#${name}Form`).addEventListener('submit', async event => {
     event.preventDefault();
     const focus = selected;

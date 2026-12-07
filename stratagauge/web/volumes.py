@@ -2,7 +2,7 @@ from ..model.errors import GaugeError
 from ..model.layers import layer_id
 from ..store.draft_table import Drafts
 from ..store.layer_table import Layers
-from ..view import compare, flatten, inspect, trace
+from ..view import compare, flatten, inspect, locate, trace
 from ..volume import edit, lifecycle
 from ..volume.working_view import open_view
 
@@ -31,6 +31,21 @@ def observation(conn, kind, key, action, fields):
     if action == 'read':
         return inspect.read(view, fields.get('start'), fields.get('count'))
     return trace.trace(view, fields.get('lba'))
+
+
+def location(conn, key, parsed):
+    view = open_view(Drafts(conn), Layers(conn), 'layer', key)
+    return locate.locate(view, *_locate_fields(parsed))
+
+
+def _locate_fields(parsed):
+    try:
+        if any(len(values) != 1 for values in parsed.values()):
+            raise ValueError
+        fields = {key: values[0] for key, values in parsed.items()}
+        return int(fields['start']), int(fields['count']), fields['pattern']
+    except (KeyError, ValueError) as exc:
+        raise GaugeError('定位请求须各含一个起始字节、字节数与签名参数。') from exc
 
 
 def comparison(conn, body):

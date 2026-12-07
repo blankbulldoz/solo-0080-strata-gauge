@@ -39,6 +39,11 @@
             <section><h2>逐层追查</h2><form id="traceForm" class="compact">
               <label>逻辑块<input name="lba" type="number" min="0" value="0" required></label>
               <button type="submit">追查</button></form><div id="tracing" class="result"></div></section>
+            <section id="locateSection"><h2>签名定位</h2><form id="locateForm" class="compact">
+              <label>起始字节<input name="start" type="number" min="0" value="0" required></label>
+              <label>字节数<input name="count" type="number" min="0" value="4096" required></label>
+              <label>签名 · ?? 通配<input name="pattern" autocomplete="off" spellcheck="false" required></label>
+              <button type="submit">定位</button></form><div id="locating" class="result"></div></section>
           </div>
         </section>
       </article>

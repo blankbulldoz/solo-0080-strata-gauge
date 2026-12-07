@@ -33,6 +33,9 @@ def route_request(database, method, path, query, body):
         if match and method == 'GET':
             packet = export_chain(Layers(conn), match[1])
             return 200, packet, {'Content-Disposition': f'attachment; filename="layer-{match[1][:12]}.json"'}
+        match = re.fullmatch(fr'/api/layers/({_LAYER})/locate', path)
+        if match and method == 'GET':
+            return 200, volumes.location(conn, match[1], parse_qs(query, keep_blank_values=True)), {}
         match = re.fullmatch(fr'/api/(drafts|layers)/({_LAYER}|{_DRAFT})/(map|read|trace)', path)
         if match and method == 'GET' and len(match[2]) == (32 if match[1] == 'drafts' else 64):
             collection, key, action = match.groups()

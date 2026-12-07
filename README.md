@@ -25,6 +25,7 @@ JSON 写入使用 `Content-Type: application/json`。路径中的 `{id}` 取自�
 | `GET /api/{drafts\|layers}/{id}/map` | 来源条带、卷头、层链与覆盖计量 |
 | `GET /api/{drafts\|layers}/{id}/read?start=0&count=4` | 每块的完整字节、类型和来源 |
 | `GET /api/{drafts\|layers}/{id}/trace?lba=1` | 从顶到底的访问路径和首次命中 |
+| `GET /api/layers/{id}/locate?start=0&count=4096&pattern=de??ad` | 封存卷字节区间内定位签名：`??` 通配单个字节，起点无需对齐，重叠命中全部返回。每条命中带绝对字节地址与覆盖段来源（区分显式清零、存零数据与空洞），并附扫描窗口数与读回的块负载数 |
 | `POST /api/compare` | `left` 与 `right` 两个封存 ID，可选 `start`、`count`。两字段省略时比较整卷。只指定 `start` 时应明确给出 `count` |
 | `POST /api/layers/{id}/flatten` | 空对象，返回保持当前可读内容的独立封存层 |
 | `GET /api/layers/{id}/packet` | 可下载的层链 JSON，交接包上限 112 MiB |

@@ -9,6 +9,7 @@ from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from stratagauge.view.locate import SCAN_BLOCKS
 from stratagauge.web.server import make_server
 
 NORTH = Path(__file__).with_name('north-lane.json')
@@ -62,6 +63,34 @@ def seed(call):
     draft = call('/drafts', {'label': '北线 · 轮值后', 'parent': previous}, 201)
     draft = change(call, draft, {'kind': 'zero', 'start': 1, 'count': 1}, data(8, OTHER))
     return baseline, previous, close(call, draft)
+
+
+def sparse_chain(call):
+    """Three sealed layers where upper marks shadow many base payloads."""
+    fill = lambda value: '%02x' % value * 512
+    base = call('/drafts', {'label': '定位 · 基底', 'blocks': 40}, 201)
+    ops = []
+    for lba in range(32):
+        if lba in (22, 23):
+            continue
+        content = fill(lba)
+        if lba == 15:
+            content = content[:-8] + 'deadbeef'
+        elif lba == 16:
+            content = 'c0ffee01' + content[8:]
+        elif lba == 21:
+            content = ZERO
+        ops.append(data(lba, content))
+    base_key = close(call, change(call, base, *ops))
+    middle = call('/drafts', {'label': '定位 · 中层', 'parent': base_key}, 201)
+    ops = [data(lba, fill(0xA0 + lba)) for lba in range(4, 12)]
+    ops[1] = data(5, 'c17fc2' + fill(0xA5)[6:])
+    ops += [{'kind': 'zero', 'start': 12, 'count': 2}, data(33, fill(0x5A))]
+    middle_key = close(call, change(call, middle, *ops))
+    top = call('/drafts', {'label': '定位 · 顶层', 'parent': middle_key}, 201)
+    top = change(call, top, {'kind': 'zero', 'start': 14, 'count': 1},
+                 {'kind': 'zero', 'start': 20, 'count': 1}, data(34, fill(0x3C)))
+    return base_key, middle_key, close(call, top)
 
 
 def verify_flow(name, call, baseline, previous, top, destination):
@@ -147,6 +176,40 @@ def verify_flow(name, call, baseline, previous, top, destination):
         if name == 'receive-chain':
             with desk(destination) as restarted:
                 assert restarted(final + '/read?start=8&count=1')['rows'][0]['hex'] == OTHER
+    elif name == 'locate-signature':
+        base_key, middle_key, top_key = sparse_chain(call)
+        top = f'/layers/{top_key}'
+        assert call(f'{top}/map')['counts'] == {'data': 28, 'zero': 4, 'hole': 8}
+        call('/layers/' + 'f' * 64 + '/locate?start=0&count=1&pattern=ff', status=404)
+        call(f'{top}/locate?start=0&count=1&pattern=zz', status=400)
+        call(f'{top}/locate?start=0&count=1', status=400)
+        call(f'{top}/locate?start=20481&count=0&pattern=ff', status=400)
+        # 跨块命中：[8188, 8196) 横跨块 15|16 边界，同时跨过 8192 字节的内部扫描窗边界。
+        # 三层在区间内共存放 40 个数据负载，其中 12 个被上层遮住；读回负载须恰为 28 个可见数据块。
+        report = call(f'{top}/locate?start=0&count=20480&pattern=deadbeefc0ffee01')
+        assert report['scan'] == {'windows': -(-40 // SCAN_BLOCKS), 'blocks': 32, 'payloads': 28}
+        assert [hit['offset'] for hit in report['hits']] == [8188]
+        assert [(s['offset'], s['count'], s['lba'], s['kind'], s['source'], s['zeros'])
+                for s in report['hits'][0]['spans']] == [
+            (8188, 4, 15, 'data', base_key, False), (8192, 4, 16, 'data', base_key, False)]
+        # 单字节通配与字面对照
+        wild = call(f'{top}/locate?start=2048&count=1024&pattern=c1??c2')
+        assert [hit['offset'] for hit in wild['hits']] == [2560]
+        assert wild['hits'][0]['spans'][0]['source'] == middle_key
+        literal = call(f'{top}/locate?start=2048&count=1024&pattern=c17fc2')
+        assert [hit['offset'] for hit in literal['hits']] == [2560]
+        assert not call(f'{top}/locate?start=2048&count=1024&pattern=c1ffc2')['hits']
+        # 三种零来源：块 20 显式清零、块 21 存起来的零数据、块 22 空洞
+        zeros = call(f"{top}/locate?start=10240&count=2048&pattern={'00' * 1100}")
+        hit = next(h for h in zeros['hits'] if h['offset'] == 10240)
+        assert [(s['lba'], s['kind'], s['source'], s['zeros']) for s in hit['spans']] == [
+            (20, 'zero', top_key, True), (21, 'data', base_key, True), (22, 'hole', None, True)]
+        assert zeros['scan']['payloads'] == 1
+        # 长空洞里的全零命中：起点不对齐、命中互相重叠、无负载读回
+        hole = call(f"{top}/locate?start=18052&count=1200&pattern={'00' * 900}")
+        assert [h['offset'] for h in hole['hits']] == list(range(18052, 18353))
+        assert all(s['kind'] == 'hole' and s['source'] is None for h in hole['hits'] for s in h['spans'])
+        assert hole['scan'] == {'windows': 1, 'blocks': 0, 'payloads': 0}
     elif name == 'abandon-draft':
         new = call('/drafts', {'parent': top, 'label': '放弃演练'}, 201)
         path = f"/drafts/{new['id']}"
@@ -158,7 +221,8 @@ def verify_flow(name, call, baseline, previous, top, destination):
 
 
 FLOWS = ('new-draft', 'fork-draft', 'edit-draft', 'read-range', 'map-volume', 'seal-layer', 'compare-layers',
-         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain', 'abandon-draft')
+         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain', 'locate-signature',
+         'abandon-draft')
 
 
 def main():

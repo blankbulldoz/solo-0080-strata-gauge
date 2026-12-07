@@ -68,6 +68,22 @@ export function drawTrace(target, result) {
     ...result.steps.map(step => node('div', `${short(step.source)} · ${labels[step.kind]}`)));
 }
 
+export function drawLocate(target, result) {
+  const summary = node('p', `命中 ${result.hits.length} 处 · ${result.scan.windows} 个扫描窗 · 读回负载 ${result.scan.payloads} 块`);
+  const entries = result.hits.slice(0, 200).map(hit => {
+    const detail = node('details');
+    detail.append(node('summary', `偏移 ${hit.offset}`));
+    for (const span of hit.spans) {
+      const nature = span.kind === 'data' && span.zeros ? '数据 · 存零' : labels[span.kind];
+      detail.append(node('div', `[${span.offset}, +${span.count}) · 块 ${span.lba} · ${nature} · ${short(span.source)}`));
+    }
+    return detail;
+  });
+  if (result.hits.length > entries.length) entries.push(node('p', `其余 ${result.hits.length - entries.length} 处从略`));
+  if (!result.hits.length) entries.push(node('p', '无命中'));
+  target.replaceChildren(summary, ...entries);
+}
+
 export function drawCompare(target, result) {
   const table = node('table');
   const head = table.createTHead().insertRow();
