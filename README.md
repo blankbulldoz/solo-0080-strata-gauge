@@ -33,8 +33,10 @@ JSON 写入使用 `Content-Type: application/json`。路径中的 `{id}` 取自�
 ## 编译与演练
 
 ```sh
-python3 -m compileall -q stratagauge
+python3 -m compileall -q stratagauge examples
 python3 -m examples.fieldwalk all
 ```
 
 演练启动临时卷仓和真实回环服务，逐项输出完成的业务动作。可把 `all` 替换为其中一个工作流标识。程序会把暂存仓放在系统临时目录内。自动化测试套件暂缓。
+
+`python3 -m examples.fieldwalk shared-rules` 是共享覆盖判断的专项演练：用北线三层链和一条「工作层覆写后恢复继承」的卷，核对区间读、来源图、逐层追查三个入口共享同一套清零、继承与首次命中规则，并打印可观察的覆盖窗口查询记录，证明整卷来源图按层批量取数、两种受限读取窗口仍各按所需地址取数。

@@ -29,12 +29,13 @@
       "files": [
         "stratagauge/store/database.py",
         "stratagauge/store/schema.py",
+        "stratagauge/store/querylog.py",
         "stratagauge/store/layer_table.py",
         "stratagauge/store/draft_table.py",
         "stratagauge/store/mark_table.py"
       ],
-      "responsibility": "固定父边、草稿修订、已安装内容",
-      "owned_facts": "固定父边、草稿修订、已安装内容",
+      "responsibility": "固定父边、草稿修订、已安装内容与窗口查询记录",
+      "owned_facts": "固定父边、草稿修订、已安装内容、覆盖窗口取数形状",
       "consumers": "写入服务、视图解析、交接接收"
     },
     {
@@ -67,9 +68,9 @@
         "stratagauge/view/trace.py",
         "stratagauge/view/runs.py"
       ],
-      "responsibility": "首次命中与连续来源段",
-      "owned_facts": "首次命中与连续来源段",
-      "consumers": "读块、地图、差异、扁平"
+      "responsibility": "共享覆盖与来源判断、窗口批量取数、首次命中、按层继承步骤与连续来源段",
+      "owned_facts": "清零/继承/数据/未分配的唯一判断规则、首次命中与连续来源段",
+      "consumers": "读块、地图、单点追查、差异、扁平"
     },
     {
       "id": "observations",
@@ -367,6 +368,25 @@
         "repository"
       ],
       "verification": "python3 -m examples.fieldwalk abandon-draft"
+    },
+    {
+      "id": "shared-rules",
+      "name": "三入口共享覆盖判断与查询窗口",
+      "entry": "GET /api/{drafts|layers}/{id}/map|read|trace",
+      "steps": [
+        "用北线三层链核对地图区间、区间读行与单块追查的来源和类型一致",
+        "在北线顶层派生工作层，覆写数据并显式清零后再恢复继承，核对规则不分叉",
+        "读取 QueryLog 打印的窗口记录，确认整卷图按层批量、读窗与点窗各按所需取数"
+      ],
+      "success": "三个入口共享同一首次命中规则，查询记录呈现三种窗口形状且无按地址拆链查询",
+      "failure": "任一入口对清零、全零数据、继承或未分配的结论分叉即断言失败",
+      "module_ids": [
+        "resolution",
+        "observations",
+        "repository",
+        "http"
+      ],
+      "verification": "python3 -m examples.fieldwalk shared-rules"
     }
   ],
   "complexity": {

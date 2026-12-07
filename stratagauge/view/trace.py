@@ -1,12 +1,11 @@
-from ..model.geometry import interval
+"""单点证据投影：单块追查的 HTTP 形态。
+
+覆盖与来源规则全部在 :mod:`stratagauge.view.resolver` 中；这里只负责把
+共享扫描的按层步骤与首次命中组织成追查响应，避免追查入口另写一套
+清零/继承判断。
+"""
+from .resolver import trace_block
 
 
 def trace(view, lba):
-    addr = interval(lba, 1, view.blocks)
-    steps = []
-    for source, marks in view.mark_sets(addr.start, addr.stop):
-        mark = marks.get(lba)
-        steps.append({'source': source, 'kind': mark.kind if mark is not None else 'inherit'})
-        if mark is not None:
-            return {'lba': lba, 'steps': steps, 'winner': source, 'kind': mark.kind}
-    return {'lba': lba, 'steps': steps, 'winner': None, 'kind': 'hole'}
+    return trace_block(view, lba)

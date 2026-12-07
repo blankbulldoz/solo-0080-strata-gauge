@@ -1,4 +1,5 @@
 from ..model.marks import Mark
+from .querylog import WindowQuery
 
 
 class Marks:
@@ -8,7 +9,12 @@ class Marks:
 
     def select(self, key, start=0, stop=2**31):
         sql = f'SELECT lba, kind, data FROM {self.table} WHERE owner=? AND lba>=? AND lba<?'
-        return {r['lba']: Mark(r['kind'], r['data']) for r in self.conn.execute(sql, (key, start, stop))}
+        rows = self.conn.execute(sql, (key, start, stop)).fetchall()
+        marks = {r['lba']: Mark(r['kind'], r['data']) for r in rows}
+        log = getattr(self.conn, 'query_log', None)
+        if log is not None:
+            log.record(WindowQuery(self.table, key, start, stop, len(rows)))
+        return marks
 
     def upsert(self, key, lba, mark):
         sql = f'INSERT OR REPLACE INTO {self.table} (owner,lba,kind,data) VALUES (?,?,?,?)'
