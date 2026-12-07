@@ -3,7 +3,7 @@ from ..model.layers import layer_id
 from ..store.draft_table import Drafts
 from ..store.layer_table import Layers
 from ..view import compare, flatten, inspect, trace
-from ..volume import edit, lifecycle
+from ..volume import edit, lifecycle, rebase
 from ..volume.working_view import open_view
 
 
@@ -44,6 +44,14 @@ def independent(conn, key):
     layers = Layers(conn)
     view = open_view(Drafts(conn), layers, 'layer', key)
     return flatten.flatten(view, layers)
+
+
+def rebase_preview(conn, body):
+    return rebase.preview(Drafts(conn), Layers(conn), body)
+
+
+def rebase_commit(conn, body):
+    return rebase.commit(Drafts(conn), Layers(conn), body)
 
 
 def query_fields(parsed):

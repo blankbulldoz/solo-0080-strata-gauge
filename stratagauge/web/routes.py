@@ -16,13 +16,18 @@ def route_request(database, method, path, query, body):
         if path.endswith('/verify'):
             return 200, summary(*verify(body)), {}
         return 200, receive(database, body), {}
-    with database.transaction(write=method == 'POST' and path != '/api/compare') as conn:
+    with database.transaction(write=method == 'POST' and path not in (
+            '/api/compare', '/api/rebase/preview')) as conn:
         if method == 'GET' and path == '/api/inventory':
             return 200, volumes.inventory(conn), {}
         if method == 'POST' and path == '/api/drafts':
             return 201, volumes.create(conn, body), {}
         if method == 'POST' and path == '/api/compare':
             return 200, volumes.comparison(conn, body), {}
+        if method == 'POST' and path == '/api/rebase/preview':
+            return 200, volumes.rebase_preview(conn, body), {}
+        if method == 'POST' and path == '/api/rebase/commit':
+            return 200, volumes.rebase_commit(conn, body), {}
         match = re.fullmatch(fr'/api/drafts/({_DRAFT})/(edit|seal|abandon)', path)
         if match and method == 'POST':
             return 200, volumes.draft_action(conn, *match.groups(), body), {}

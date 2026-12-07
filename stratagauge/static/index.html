@@ -15,6 +15,7 @@
       <button data-panel="create" class="primary">新建工作卷</button>
       <button data-panel="receive">交接接收</button>
       <button data-panel="compare">封存对比</button>
+      <button data-panel="rebase">换底</button>
       <span id="status" role="status"></span>
     </nav>
     <div class="layout">
@@ -52,6 +53,17 @@
     <form id="finish" hidden><p id="finishMessage"></p><button class="primary">确认</button></form>
     <form id="receive" hidden><label>层链 JSON <input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
     <form id="compare" hidden><label>左层<select name="left" required></select></label><label>右层<select name="right" required></select></label><button class="primary">对比整卷</button></form>
+    <form id="rebase" hidden>
+      <label>原封存层<select name="source" required></select></label>
+      <label>新父层（须与原卷同几何）<select name="parent" required></select></label>
+      <div id="rebasePreview" class="rebase-preview" aria-live="polite"></div>
+      <div class="buttons rebase-actions">
+        <button type="submit" name="stage" value="preview">生成逐区间预览</button>
+        <button type="submit" name="stage" value="accept" class="primary" id="rebaseAccept" hidden>确认换底并生成封存子层</button>
+        <button type="button" id="rebaseCancel">取消换底</button>
+      </div>
+      <p class="hint">预览为只读审签单：确认后才会生成挂在新父层下的封存子层；可从新父层继承的块不会另存。</p>
+    </form>
     <div id="panelResult" role="status"></div>
   </dialog>
 </body>

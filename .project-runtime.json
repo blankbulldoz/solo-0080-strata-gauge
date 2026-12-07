@@ -61,6 +61,10 @@
     {
       "workflow_id": "abandon-draft",
       "command": "python3 -m examples.fieldwalk abandon-draft"
+    },
+    {
+      "workflow_id": "rebase-layer",
+      "command": "python3 -m examples.fieldwalk rebase-layer"
     }
   ]
 }

@@ -2,6 +2,14 @@ const labels = {data: '数据', zero: '显式清零', hole: '未分配', inherit
 export const stateLabels = {open: '编辑中', sealed: '已封存', abandoned: '已放弃'};
 export const short = key => key?.slice(0, 12) || '—';
 
+const rebaseActions = {
+  inherit: '继承新父层 · 不另存',
+  'store-data': '子层另存数据块',
+  'store-zero': '子层写入显式清零',
+  'keep-hole': '保留空洞',
+  conflict: '空洞冲突 · 待决定',
+};
+
 export function node(tag, text = '', cls = '') {
   const value = document.createElement(tag);
   value.textContent = text;
@@ -78,4 +86,71 @@ export function drawCompare(target, result) {
     for (const value of [`[${run.start}, ${run.start + run.count})`, labels[run.relation], formatSource(run.left), formatSource(run.right)]) row.append(node('td', value));
   }
   target.replaceChildren(node('p', `读值变化 ${result.counts.bytes} 块 · 仅来源变化 ${result.counts.source} 块`), table);
+}
+
+function sourceText(descriptor) {
+  return `${labels[descriptor.kind] ?? descriptor.kind} · ${short(descriptor.source)}`;
+}
+
+export function drawRebasePlan(target, plan) {
+  target.replaceChildren();
+  const sheet = node('div', '', 'rebase-sheet');
+
+  const head = node('div', '', 'rebase-head');
+  head.append(node('strong', `逐区间审签预览 · 单号 ${short(plan.preview_id)}`));
+  head.append(node('span', `${plan.blocks} 块几何 · 原封存层 ${short(plan.source)} → 新父层 ${short(plan.parent)}`));
+  head.append(node('code', plan.preview_id, 'rebase-id'));
+  sheet.append(head);
+
+  const totals = plan.totals;
+  const chips = node('div', '', 'rebase-chips');
+  const chipSpecs = [
+    ['子层将存覆写', String(totals.child_marks), 'chip-store'],
+    ['数据 / 显式清零', `${totals.child_data} / ${totals.child_zero}`, ''],
+    ['从新父层继承', String(totals.inherit), 'chip-inherit'],
+    ['保留空洞', String(totals.keep_hole), 'chip-hole'],
+    ['冲突地址', String(totals.conflict), totals.conflict ? 'chip-conflict' : ''],
+  ];
+  for (const [label, value, cls] of chipSpecs) {
+    const chip = node('span', '', `chip ${cls}`);
+    chip.append(node('b', value), node('em', label));
+    chips.append(chip);
+  }
+  sheet.append(chips);
+
+  if (plan.conflicts.count) {
+    const warn = node('div', '', 'conflict-warn');
+    warn.append(node('strong',
+      `发现 ${plan.conflicts.count} 个冲突地址：原卷此处是空洞，新父层却已分配块，空洞无法保留。`));
+    for (const item of plan.conflicts.items) {
+      const line = node('div', '', 'conflict-line');
+      line.append(document.createTextNode(`块 ${item.lba}：原卷未分配 → 新父层 `));
+      const source = node('span', sourceText(item.new), 'conflict-new');
+      line.append(source);
+      line.append(document.createTextNode('；确认后子层在该地址写显式清零。'));
+      warn.append(line);
+    }
+    sheet.append(warn);
+  }
+
+  const table = node('table', '', 'rebase-table');
+  const headRow = table.createTHead().insertRow();
+  for (const title of ['区间', '换底处理', '原封存层读面', '新父层读面', '子层落项']) {
+    headRow.append(node('th', title));
+  }
+  const body = table.createTBody();
+  for (const run of plan.intervals) {
+    const row = body.insertRow();
+    if (run.action === 'conflict') row.className = 'conflict-row';
+    row.append(node('td', `[${run.start}, ${run.start + run.count})${run.count > 1 ? ` ×${run.count}` : ''}`));
+    row.append(node('td', rebaseActions[run.action] ?? run.action, `action-cell action-${run.action}`));
+    row.append(node('td', sourceText(run.old)));
+    row.append(node('td', sourceText(run.new)));
+    let landing = '—';
+    if (run.mark) landing = run.mark.kind === 'data'
+      ? `数据块 · ${run.mark.hex.slice(0, 16)}…` : '显式清零';
+    row.append(node('td', landing));
+  }
+  sheet.append(table);
+  target.append(sheet);
 }

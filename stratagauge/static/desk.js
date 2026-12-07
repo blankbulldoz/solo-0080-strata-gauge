@@ -33,7 +33,8 @@ function controls(kind, row) {
   } else if (kind === 'layers') {
     const link = node('a', '下载交接包');
     link.href = `/api/layers/${row.id}/packet`;
-    bar.append(button('派生', () => show('fork', {row})), finish('扁平化', 'flatten', '生成保持当前读值与稀疏类型的无父层封存卷？'), link);
+    bar.append(button('换底', () => show('rebase', {row})), button('派生', () => show('fork', {row})),
+      finish('扁平化', 'flatten', '生成保持当前读值与稀疏类型的无父层封存卷？'), link);
   }
 }
 
