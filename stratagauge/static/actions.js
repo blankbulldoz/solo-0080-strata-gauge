@@ -1,7 +1,7 @@
 import {call, note} from './requests.js';
-import {drawCompare, node, short} from './drawing.js';
+import {drawCompare, drawMerge, node, short} from './drawing.js';
 
-const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比'};
+const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比', merge: '封存合并'};
 
 export function bindActions(desk) {
   const dialog = document.querySelector('#panel');
@@ -22,8 +22,8 @@ export function bindActions(desk) {
     for (const form of forms) form.hidden = form.id !== mode;
     if (mode === 'edit') updateEdit();
     if (mode === 'finish') document.querySelector('#finishMessage').textContent = params.label;
-    if (mode === 'compare') {
-      for (const select of document.querySelectorAll('#compare select')) {
+    if (mode === 'compare' || mode === 'merge') {
+      for (const select of document.querySelectorAll(`#${mode} select`)) {
         select.replaceChildren(...desk.layers().map(layer => {
           const option = node('option', `${short(layer.id)} · ${layer.blocks} 块`);
           option.value = layer.id;
@@ -66,6 +66,27 @@ export function bindActions(desk) {
     if (form === 'compare') {
       const result = await call('/api/compare', Object.fromEntries(data));
       drawCompare(panelResult, result);
+      return null;
+    }
+    if (form === 'merge') {
+      let report = await call('/api/merges', Object.fromEntries(data));
+      const render = () => drawMerge(panelResult, report, async (lba, side) => {
+        try {
+          if (side === 'publish') {
+            report = await call(`/api/merges/${report.id}/publish`, {revision: report.revision});
+            note(panelResult, `合并层 ${short(report.published.id)} 已发布，读父层为共同祖先。`);
+            await desk.refresh('layers', report.published.id);
+            dialog.close();
+          } else {
+            report = await call(`/api/merges/${report.id}/resolve`,
+              {revision: report.revision, start: lba, count: 1, side});
+            render();
+          }
+        } catch (error) {
+          note(panelResult, error.message, true);
+        }
+      });
+      render();
       return null;
     }
     const file = data.get('packet');

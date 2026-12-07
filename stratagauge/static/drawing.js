@@ -1,4 +1,6 @@
 const labels = {data: '数据', zero: '显式清零', hole: '未分配', inherit: '继承', bytes: '读值不同', source: '读值相同 · 来源不同', same: '相同'};
+const mergeStateLabels = {pending: '待择侧', resolved: '已择侧', auto: '自动合入'};
+const sideLabels = {left: '左', right: '右'};
 export const stateLabels = {open: '编辑中', sealed: '已封存', abandoned: '已放弃'};
 export const short = key => key?.slice(0, 12) || '—';
 
@@ -78,4 +80,41 @@ export function drawCompare(target, result) {
     for (const value of [`[${run.start}, ${run.start + run.count})`, labels[run.relation], formatSource(run.left), formatSource(run.right)]) row.append(node('td', value));
   }
   target.replaceChildren(node('p', `读值变化 ${result.counts.bytes} 块 · 仅来源变化 ${result.counts.source} 块`), table);
+}
+
+function sideCell(side) {
+  if (!side.touched) return node('td', '未碰过');
+  const value = node('td', `${labels[side.kind]} · ${short(side.source)}`);
+  value.title = side.hex;
+  return value;
+}
+
+export function drawMerge(target, report, onResolve) {
+  const table = node('table');
+  const head = table.createTHead().insertRow();
+  for (const title of ['块', '状态', '左分支', '右分支', '择侧']) head.append(node('th', title));
+  const body = table.createTBody();
+  report.addresses.forEach((row, index) => {
+    const lba = report.decisions[index].lba;
+    const tr = body.insertRow();
+    tr.append(node('td', String(lba)), node('td', mergeStateLabels[row.state]), sideCell(row.left), sideCell(row.right),
+      node('td', row.decided_side ? sideLabels[row.decided_side] : '—'));
+    if (row.state === 'pending') {
+      for (const side of ['left', 'right']) {
+        const button = node('button', `取${sideLabels[side]}`);
+        button.addEventListener('click', () => onResolve(lba, side));
+        tr.append(button);
+      }
+    }
+  });
+  const summary = node('p', `共同祖先 ${short(report.base)} · 碰过 ${report.counts.touched} 块 · 冲突 ${report.counts.conflicts} 块 · 待处理 ${report.counts.pending} 块`);
+  summary.title = report.base;
+  const parts = [summary, table];
+  if (report.counts.pending === 0 && report.state === 'open') {
+    const publish = node('button', '全部处理完，发布合并层');
+    publish.className = 'primary';
+    publish.addEventListener('click', () => onResolve(null, 'publish'));
+    parts.push(publish);
+  }
+  target.replaceChildren(...parts);
 }

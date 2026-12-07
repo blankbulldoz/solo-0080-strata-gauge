@@ -23,6 +23,17 @@ def route_request(database, method, path, query, body):
             return 201, volumes.create(conn, body), {}
         if method == 'POST' and path == '/api/compare':
             return 200, volumes.comparison(conn, body), {}
+        if method == 'POST' and path == '/api/merges':
+            return 201, volumes.merge_start(conn, body), {}
+        match = re.fullmatch(fr'/api/merges/({_DRAFT})/(resolve|publish)', path)
+        if match and method == 'POST':
+            body = {**body, 'merge': match[1]}
+            if match[2] == 'resolve':
+                return 200, volumes.merge_decide(conn, body), {}
+            return 200, volumes.merge_publish(conn, body), {}
+        match = re.fullmatch(fr'/api/merges/({_DRAFT})', path)
+        if match and method == 'GET':
+            return 200, volumes.merge_status(conn, match[1]), {}
         match = re.fullmatch(fr'/api/drafts/({_DRAFT})/(edit|seal|abandon)', path)
         if match and method == 'POST':
             return 200, volumes.draft_action(conn, *match.groups(), body), {}

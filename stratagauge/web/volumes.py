@@ -2,13 +2,15 @@ from ..model.errors import GaugeError
 from ..model.layers import layer_id
 from ..store.draft_table import Drafts
 from ..store.layer_table import Layers
+from ..store.merge_table import Merges
 from ..view import compare, flatten, inspect, trace
-from ..volume import edit, lifecycle
+from ..volume import edit, lifecycle, merge
 from ..volume.working_view import open_view
 
 
 def inventory(conn):
-    return {'drafts': Drafts(conn).inventory(), 'layers': Layers(conn).inventory()}
+    return {'drafts': Drafts(conn).inventory(), 'layers': Layers(conn).inventory(),
+            'merges': Merges(conn).inventory()}
 
 
 def create(conn, body):
@@ -44,6 +46,22 @@ def independent(conn, key):
     layers = Layers(conn)
     view = open_view(Drafts(conn), layers, 'layer', key)
     return flatten.flatten(view, layers)
+
+
+def merge_start(conn, body):
+    return merge.start_merge(Merges(conn), Layers(conn), body)
+
+
+def merge_status(conn, key):
+    return merge.merge_detail(Merges(conn), Layers(conn), key)
+
+
+def merge_decide(conn, body):
+    return merge.decide(Merges(conn), Layers(conn), body)
+
+
+def merge_publish(conn, body):
+    return merge.publish(Merges(conn), Layers(conn), body)
 
 
 def query_fields(parsed):

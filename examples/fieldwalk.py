@@ -15,6 +15,10 @@ NORTH = Path(__file__).with_name('north-lane.json')
 DATA = '2e' * 512
 ZERO = '00' * 512
 OTHER = '7c' * 512
+ALPHA = 'a1' * 512
+BETA = 'b2' * 512
+GAMMA = 'c3' * 512
+DELTA = 'd4' * 512
 
 
 @contextmanager
@@ -157,8 +161,107 @@ def verify_flow(name, call, baseline, previous, top, destination):
         assert call(final + '/trace?lba=3')['kind'] == 'hole'
 
 
+def merge_walk(call):
+    """Two offline forks off a shared sealed layer, rejoined by a merge session."""
+    # 共同祖先 R：块 0..11，块 1 为数据块，块 3 为显式清零。
+    root = call('/drafts', {'label': '合并演练 · 共同祖先', 'blocks': 12}, 201)
+    base = close(call, change(call, root, data(1, DATA), {'kind': 'zero', 'start': 3, 'count': 1}))
+
+    # 左分支跨两层：A 先封存，L 再封存。
+    draft_a = call('/drafts', {'label': '合并演练 · 左路首层', 'parent': base}, 201)
+    draft_a = change(call, draft_a, data(0, ALPHA), data(1, BETA),
+                     {'kind': 'zero', 'start': 6, 'count': 1})
+    left_mid = close(call, draft_a)
+    draft_l = call('/drafts', {'label': '合并演练 · 左路端点', 'parent': left_mid}, 201)
+    # 块 1：中途写 BETA，端点又读回祖先值 DATA（同值重写，仍算左路碰过）。
+    # 块 4：在草稿里写过又恢复继承，任何封存层都没有条目，不参与合并判断。
+    draft_l = change(call, draft_l, data(1, DATA), data(4, GAMMA), data(5, ALPHA),
+                     data(7, GAMMA), data(8, DELTA))
+    draft_l = change(call, draft_l, {'kind': 'inherit', 'start': 4, 'count': 1})
+    left = close(call, draft_l)
+
+    # 右分支单层。
+    draft_r = call('/drafts', {'label': '合并演练 · 右路端点', 'parent': base}, 201)
+    draft_r = change(call, draft_r, data(0, BETA), data(2, BETA), data(5, ALPHA),
+                     data(6, ZERO), {'kind': 'zero', 'start': 7, 'count': 1})
+    right = close(call, draft_r)
+
+    # 失败路径：无共同祖先、异几何、相同端点。
+    stranger = close(call, call('/drafts', {'label': '异仓层', 'blocks': 12}, 201))
+    call('/merges', {'label': '无共同祖先', 'left': left, 'right': stranger}, 400)
+    other_geometry = close(call, call('/drafts', {'label': '异几何', 'blocks': 8}, 201))
+    call('/merges', {'label': '异几何', 'left': left, 'right': other_geometry}, 400)
+    call('/merges', {'label': '同端点', 'left': left, 'right': left}, 400)
+
+    session = call('/merges', {'label': '两路回收', 'left': left, 'right': right}, 201)
+    assert session['state'] == 'open' and session['base'] == base
+    assert session['left_branch'] == [left, left_mid] and session['right_branch'] == [right]
+    assert session['counts'] == {'touched': 7, 'pending': 3, 'resolved': 4, 'conflicts': 3}
+    by_lba = {row['lba']: row for row in session['decisions']}
+    preview = {row['lba']: row for row in session['addresses']}
+    # 碰过判断：同值重写（块 1、块 5）保留条目，草稿撤掉的块 4 没有任何封存条目而缺席。
+    assert set(by_lba) == {0, 1, 2, 5, 6, 7, 8}
+    assert 4 not in by_lba and by_lba[1]['state'] == 'auto' and by_lba[5]['state'] == 'auto'
+    # 待处理冲突：块 0 字节不同；块 6 字节同为零但类型不同（数据 vs 清零）；块 7 数据 vs 清零。
+    assert [row['lba'] for row in session['decisions'] if row['state'] == 'pending'] == [0, 6, 7]
+    assert (preview[6]['left']['kind'], preview[6]['right']['kind']) == ('zero', 'data')
+    assert preview[6]['left']['hex'] == preview[6]['right']['hex'] == ZERO
+    assert (preview[7]['left']['kind'], preview[7]['right']['kind']) == ('data', 'zero')
+    # 单边采用：块 2 采右路，块 8 采左路。
+    assert by_lba[2]['decided_side'] == 'right' and by_lba[8]['decided_side'] == 'left'
+
+    # 未处理完不能发布；陈旧修订与非冲突地址都被拒绝。
+    call(f"/merges/{session['id']}/publish", {'revision': session['revision']}, 409)
+    call(f"/merges/{session['id']}/resolve",
+         {'revision': session['revision'], 'start': 2, 'count': 1, 'side': 'right'}, 400)
+    stale = session['revision']
+    for lba, side in ((0, 'left'), (6, 'left'), (7, 'right')):
+        session = call(f"/merges/{session['id']}/resolve",
+                       {'revision': session['revision'], 'start': lba, 'count': 1, 'side': side})
+    call(f"/merges/{session['id']}/resolve",
+         {'revision': stale, 'start': 7, 'count': 1, 'side': 'left'}, 409)
+    assert session['counts']['pending'] == 0
+    published = call(f"/merges/{session['id']}/publish", {'revision': session['revision']})
+    assert published['state'] == 'published'
+    merged = published['published']['id']
+    assert published['published'] == {'id': merged, 'added': True, 'marks': 7, 'parent': base}
+    # 重复发布被拒，会话保持只读结论。
+    call(f"/merges/{session['id']}/publish", {'revision': published['revision']}, 409)
+
+    # 合并层以共同祖先为读父层，原读块、来源图、追查与交接均可核对。
+    report = call(f'/layers/{merged}/map')
+    assert report['chain'] == [merged, base]
+    assert report['counts'] == {'data': 5, 'zero': 3, 'hole': 4}
+    assert report['top_data_bytes'] == 5 * 512 and report['visible_data_bytes'] == 5 * 512
+    rows = {row['lba']: row for row in call(f'/layers/{merged}/read?start=0&count=12')['rows']}
+    # 冲突择侧结果。
+    assert (rows[0]['kind'], rows[0]['source'], rows[0]['hex']) == ('data', merged, ALPHA)
+    assert (rows[6]['kind'], rows[6]['source']) == ('zero', merged)
+    assert (rows[7]['kind'], rows[7]['source'], rows[7]['hex']) == ('zero', merged, ZERO)
+    # 自动合入与单边采用。
+    assert (rows[1]['kind'], rows[1]['source'], rows[1]['hex']) == ('data', merged, DATA)
+    assert (rows[2]['kind'], rows[2]['source'], rows[2]['hex']) == ('data', merged, BETA)
+    assert (rows[8]['kind'], rows[8]['source'], rows[8]['hex']) == ('data', merged, DELTA)
+    # 未碰过的地址沿共同祖先链继承；草稿撤掉的块 4 落到祖先的未分配零。
+    assert (rows[3]['kind'], rows[3]['source']) == ('zero', base)
+    assert rows[4]['kind'] == 'hole' and rows[4]['source'] is None
+    assert [step['kind'] for step in call(f'/layers/{merged}/trace?lba=4')['steps']] == ['inherit', 'inherit']
+    assert call(f'/layers/{merged}/trace?lba=0')['winner'] == merged
+    # 分叉原层保持独立可读，可随时复核两侧的不同结论。
+    assert call(f'/layers/{left}/read?start=7&count=1')['rows'][0]['kind'] == 'data'
+    assert call(f'/layers/{right}/read?start=7&count=1')['rows'][0]['kind'] == 'zero'
+    packet = call(f'/layers/{merged}/packet')
+    assert [item['id'] for item in packet['layers']] == [base, merged] and packet['tip'] == merged
+    # 合并会话在目录里留痕，重新打开仍是发布后的只读结论。
+    assert any(item['id'] == session['id'] and item['state'] == 'published'
+               for item in call('/inventory')['merges'])
+    assert call(f"/merges/{session['id']}")['state'] == 'published'
+    return session, merged
+
+
 FLOWS = ('new-draft', 'fork-draft', 'edit-draft', 'read-range', 'map-volume', 'seal-layer', 'compare-layers',
-         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain', 'abandon-draft')
+         'flatten-layer', 'trace-block', 'export-chain', 'verify-chain', 'receive-chain', 'abandon-draft',
+         'merge-branches')
 
 
 def main():
@@ -173,7 +276,10 @@ def main():
                 print(json.dumps(packet, ensure_ascii=False, indent=2))
                 return
             for name in FLOWS if args.workflow == 'all' else (args.workflow,):
-                verify_flow(name, call, *keys, Path(tmp) / f'{name}.sqlite3')
+                if name == 'merge-branches':
+                    merge_walk(call)
+                else:
+                    verify_flow(name, call, *keys, Path(tmp) / f'{name}.sqlite3')
                 print(f'完成 {name}')
 
 

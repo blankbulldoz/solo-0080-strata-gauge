@@ -4,10 +4,15 @@ from ..model.layers import Layer, layer_id
 from .ancestry import check_fork
 
 
-def new_draft(drafts, layers, body):
-    label = body.get('label')
-    if not isinstance(label, str) or not 1 <= len(label.strip()) <= 64 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in label):
+def check_label(label):
+    if not isinstance(label, str) or not 1 <= len(label.strip()) <= 64 or any(
+            ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in label):
         raise GaugeError('卷名须为 1 至 64 个非控制字符。')
+    return label.strip()
+
+
+def new_draft(drafts, layers, body):
+    label = check_label(body.get('label'))
     parent = body.get('parent')
     if parent is None:
         blocks = volume_size(body.get('blocks'))
@@ -15,7 +20,7 @@ def new_draft(drafts, layers, body):
         blocks = check_fork(layers, layer_id(parent))
         if 'blocks' in body and volume_size(body['blocks']) != blocks:
             raise GaugeError('派生卷须沿用父层几何。')
-    return drafts.create(label.strip(), blocks, parent)
+    return drafts.create(label, blocks, parent)
 
 
 def check_editable(row, body):

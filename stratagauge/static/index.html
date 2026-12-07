@@ -15,6 +15,7 @@
       <button data-panel="create" class="primary">新建工作卷</button>
       <button data-panel="receive">交接接收</button>
       <button data-panel="compare">封存对比</button>
+      <button data-panel="merge">封存合并</button>
       <span id="status" role="status"></span>
     </nav>
     <div class="layout">
@@ -52,6 +53,7 @@
     <form id="finish" hidden><p id="finishMessage"></p><button class="primary">确认</button></form>
     <form id="receive" hidden><label>层链 JSON <input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
     <form id="compare" hidden><label>左层<select name="left" required></select></label><label>右层<select name="right" required></select></label><button class="primary">对比整卷</button></form>
+    <form id="merge" hidden><label>合并会话名<input name="label" maxlength="64" required></label><label>左分支端点<select name="left" required></select></label><label>右分支端点<select name="right" required></select></label><button class="primary">分析分叉并开会话</button></form>
     <div id="panelResult" role="status"></div>
   </dialog>
 </body>
