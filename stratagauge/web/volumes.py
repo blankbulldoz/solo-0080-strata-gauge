@@ -1,5 +1,6 @@
 from ..model.errors import GaugeError
 from ..model.layers import layer_id
+from ..projection.build import build as build_segment
 from ..store.draft_table import Drafts
 from ..store.layer_table import Layers
 from ..view import compare, flatten, inspect, trace
@@ -44,6 +45,13 @@ def independent(conn, key):
     layers = Layers(conn)
     view = open_view(Drafts(conn), layers, 'layer', key)
     return flatten.flatten(view, layers)
+
+
+def projection(conn, key, request):
+    """构建 1024/4096 目标块长的段投影产物（不落卷仓，产物自包含）。"""
+    layers = Layers(conn)
+    view = open_view(Drafts(conn), layers, 'layer', layer_id(key))
+    return build_segment(view, request)
 
 
 def query_fields(parsed):

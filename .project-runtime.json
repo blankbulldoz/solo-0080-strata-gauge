@@ -43,6 +43,10 @@
       "command": "python3 -m examples.fieldwalk flatten-layer"
     },
     {
+      "workflow_id": "segment-projection",
+      "command": "python3 -m examples.fieldwalk segment-projection"
+    },
+    {
       "workflow_id": "trace-block",
       "command": "python3 -m examples.fieldwalk trace-block"
     },

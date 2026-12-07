@@ -1,7 +1,7 @@
 import {call, note} from './requests.js';
-import {drawCompare, node, short} from './drawing.js';
+import {drawCompare, drawProjection, node, short} from './drawing.js';
 
-const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比'};
+const titles = {create: '新建工作卷', fork: '派生工作卷', edit: '编辑工作卷', finish: '确认操作', receive: '交接接收', compare: '封存对比', project: '段投影 · 1024/4096 目标块交接'};
 
 export function bindActions(desk) {
   const dialog = document.querySelector('#panel');
@@ -66,6 +66,13 @@ export function bindActions(desk) {
     if (form === 'compare') {
       const result = await call('/api/compare', Object.fromEntries(data));
       drawCompare(panelResult, result);
+      return null;
+    }
+    if (form === 'project') {
+      const body = {start: Number(data.get('start')), length: Number(data.get('length')),
+        block_size: Number(data.get('block_size'))};
+      const artifact = await call(`/api/layers/${row.id}/projection`, body);
+      drawProjection(panelResult, artifact);
       return null;
     }
     const file = data.get('packet');

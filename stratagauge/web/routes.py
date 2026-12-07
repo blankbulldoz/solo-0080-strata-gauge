@@ -29,6 +29,18 @@ def route_request(database, method, path, query, body):
         match = re.fullmatch(fr'/api/layers/({_LAYER})/flatten', path)
         if match and method == 'POST':
             return 200, volumes.independent(conn, match[1]), {}
+        match = re.fullmatch(fr'/api/layers/({_LAYER})/projection', path)
+        if match:
+            if method == 'POST':
+                return 200, volumes.projection(conn, match[1], body), {}
+            if method == 'GET':
+                fields = volumes.query_fields(parse_qs(query, keep_blank_values=True))
+                artifact = volumes.projection(conn, match[1], fields)
+                selection, target = artifact['selection'], artifact['target']
+                filename = (f"strata-segment-{match[1][:12]}"
+                            f"-s{selection['start_lba']}-n{selection['length_blocks']}"
+                            f"-b{target['block_bytes']}.json")
+                return 200, artifact, {'Content-Disposition': f'attachment; filename="{filename}"'}
         match = re.fullmatch(fr'/api/layers/({_LAYER})/packet', path)
         if match and method == 'GET':
             packet = export_chain(Layers(conn), match[1])

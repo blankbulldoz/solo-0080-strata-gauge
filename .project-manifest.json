@@ -96,6 +96,19 @@
       "consumers": "独立接收方和 HTTP"
     },
     {
+      "id": "segment-projection",
+      "name": "段投影与目标块交接",
+      "files": [
+        "stratagauge/projection/artifact.py",
+        "stratagauge/projection/build.py",
+        "stratagauge/projection/reader.py",
+        "stratagauge/projection/cli.py"
+      ],
+      "responsibility": "按起点与保留长度截取区段，生成 1024/4096 目标块自包含产物，保留四类子区间来源与有效长度，并离线核验复读",
+      "owned_facts": "段选择坐标、目标块几何、镜像字节、子区间来源地图、补零与原有效长度、产物摘要",
+      "consumers": "HTTP 投影接口、离线 project CLI、fieldwalk 演示与旧设备接收方"
+    },
+    {
       "id": "http",
       "name": "HTTP 请求和响应",
       "files": [
@@ -274,6 +287,27 @@
         "layer-model"
       ],
       "verification": "python3 -m examples.fieldwalk flatten-layer"
+    },
+    {
+      "id": "segment-projection",
+      "name": "截段并按目标块长离线复读",
+      "entry": "POST /api/layers/{id}/projection",
+      "steps": [
+        "选择源 512 网格起始块与保留源块数，指定 1024 或 4096 目标块长",
+        "复用同一解析规则拼接有效字节，输出从起点重新编号，末尾补零并记录有效长度",
+        "子区间地图保留原数据、显式清零、空洞与补零的分界和来源",
+        "只凭产物文件经 project CLI 核验摘要并复读最后一块，核对零来源"
+      ],
+      "success": "目标块含数据时全部有效字节可读回，零字节来源与有效长度可核对，篡改被摘要拒绝",
+      "failure": "越界起点/长度、不支持的目标块长或字段缺失返回 400，损坏产物核验失败",
+      "module_ids": [
+        "http",
+        "geometry",
+        "lineage",
+        "resolution",
+        "segment-projection"
+      ],
+      "verification": "python3 -m examples.fieldwalk segment-projection"
     },
     {
       "id": "trace-block",

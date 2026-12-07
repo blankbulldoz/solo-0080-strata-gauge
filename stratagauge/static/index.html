@@ -52,6 +52,13 @@
     <form id="finish" hidden><p id="finishMessage"></p><button class="primary">确认</button></form>
     <form id="receive" hidden><label>层链 JSON <input type="file" name="packet" accept="application/json,.json" required></label><div class="buttons"><button name="mode" value="verify">仅核验</button><button name="mode" value="receive" class="primary">接收入仓</button></div></form>
     <form id="compare" hidden><label>左层<select name="left" required></select></label><label>右层<select name="right" required></select></label><button class="primary">对比整卷</button></form>
+    <form id="project" hidden>
+      <label>起始逻辑块（源 512 字节网格，从 0 起）<input name="start" type="number" min="0" value="1" required></label>
+      <label>保留长度（源块数）<input name="length" type="number" min="1" value="11" required></label>
+      <label>目标块长（旧设备读取块长）<select name="block_size"><option value="1024">1024 字节</option><option value="4096" selected>4096 字节</option></select></label>
+      <p class="hint">输出块从所选起点重新编号；起点与末尾都可能切在目标块网格中间，末尾补零并记录原有效长度。产物为自包含 JSON，接收方可用 <code>python3 -m stratagauge project read 产物.json</code> 离线复读。</p>
+      <button class="primary">生成段投影产物</button>
+    </form>
     <div id="panelResult" role="status"></div>
   </dialog>
 </body>
