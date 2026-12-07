@@ -1,4 +1,5 @@
-const labels = {data: '数据', zero: '显式清零', hole: '未分配', inherit: '继承', bytes: '读值不同', source: '读值相同 · 来源不同', same: '相同'};
+const labels = {data: '数据', zero: '显式清零', hole: '未分配', inherit: '继承', bytes: '读值不同', source: '读值相同 · 来源不同', same: '相同',
+  depart: '离开祖先值', return: '回到祖先值'};
 export const stateLabels = {open: '编辑中', sealed: '已封存', abandoned: '已放弃'};
 export const short = key => key?.slice(0, 12) || '—';
 
@@ -68,6 +69,35 @@ export function drawTrace(target, result) {
     ...result.steps.map(step => node('div', `${short(step.source)} · ${labels[step.kind]}`)));
 }
 
+function drawHistory(target, history) {
+  const block = node('div', '');
+  if (!history.common_ancestor) {
+    block.append(node('h3', '历史证据'), node('p', '两条封存链没有共同祖先，无法按共同祖先值组织历史变化。'));
+    target.append(block);
+    return;
+  }
+  block.append(node('h3', '历史证据'),
+    node('p', `最近共同祖先 · ${short(history.common_ancestor)}`, 'mono'));
+  for (const side of ['left', 'right']) {
+    const title = side === 'left' ? '左层父链' : '右层父链';
+    const path = history[`${side}_path`];
+    block.append(node('p', `${title}（祖先 → 端点）：${path.length ? path.map(short).join(' → ') : '端点即共同祖先'}`));
+    const list = node('ul', '');
+    for (const record of history.records[side]) {
+      const item = node('li', `块 ${record.lba}`);
+      item.append(...record.events.map(event => {
+        const row = node('div', `${labels[event.event]} · ${labels[event.kind]} · 层 ${short(event.layer)} · 地址 ${event.lba}`, 'mono');
+        row.title = `层 ${event.layer} · 来源 ${event.source ?? '未分配'} · 可用 /api/layers/${event.layer}/trace?lba=${event.lba} 追查`;
+        return row;
+      }));
+      list.append(item);
+    }
+    if (!history.records[side].length) list.append(node('li', '查询区间内读值始终等于共同祖先。'));
+    block.append(list);
+  }
+  target.append(block);
+}
+
 export function drawCompare(target, result) {
   const table = node('table');
   const head = table.createTHead().insertRow();
@@ -78,4 +108,5 @@ export function drawCompare(target, result) {
     for (const value of [`[${run.start}, ${run.start + run.count})`, labels[run.relation], formatSource(run.left), formatSource(run.right)]) row.append(node('td', value));
   }
   target.replaceChildren(node('p', `读值变化 ${result.counts.bytes} 块 · 仅来源变化 ${result.counts.source} 块`), table);
+  drawHistory(target, result.history);
 }

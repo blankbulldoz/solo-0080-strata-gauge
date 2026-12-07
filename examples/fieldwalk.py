@@ -111,6 +111,30 @@ def verify_flow(name, call, baseline, previous, top, destination):
         result = call('/compare', {'left': baseline, 'right': top, 'start': 0, 'count': 12})
         assert result['counts'] == {'bytes': 1, 'source': 2, 'same': 9}
         assert next(r for r in result['runs'] if r['start'] == 8)['relation'] == 'source'
+        evidence = result['history']
+        assert evidence['common_ancestor'] == baseline
+        assert evidence['left_path'] == [] and evidence['right_path'] == [previous, top]
+        assert evidence['records']['left'] == []
+        right = {row['lba']: row['events'] for row in evidence['records']['right']}
+        assert set(right) == {1, 8}
+        assert right[1] == [{'lba': 1, 'layer': top, 'event': 'depart', 'source': top, 'kind': 'zero'}]
+        # 块 8 在轮值前离开基底值，顶层又读回基底值：恢复后仍保留中间变化证据
+        assert right[8] == [
+            {'lba': 8, 'layer': previous, 'event': 'depart', 'source': previous, 'kind': 'data'},
+            {'lba': 8, 'layer': top, 'event': 'return', 'source': top, 'kind': 'data'}]
+        assert call(f'/layers/{previous}/trace?lba=8')['winner'] == previous
+        assert call(f'/layers/{top}/trace?lba=8')['winner'] == top
+        # 只有来源变化、字节始终一样的块不产生历史事件，但原有 source 分类仍可用
+        same_bytes = close(call, change(call, call('/drafts', {'parent': baseline, 'label': '同字节覆写'}, 201), data(0, DATA)))
+        drifted = call('/compare', {'left': baseline, 'right': same_bytes, 'start': 0, 'count': 1})
+        assert drifted['counts'] == {'bytes': 0, 'source': 1, 'same': 0}
+        assert drifted['history']['records'] == {'left': [], 'right': []}
+        assert drifted['history']['common_ancestor'] == baseline
+        # 没有共同祖先时明确呈现，原有读值分类照常给出
+        rootless = close(call, change(call, call('/drafts', {'blocks': 12, 'label': '独立根卷'}, 201), data(0, OTHER)))
+        apart = call('/compare', {'left': top, 'right': rootless, 'start': 0, 'count': 4})
+        assert apart['history'] == {'common_ancestor': None, 'left_path': [], 'right_path': [], 'records': []}
+        assert sum(apart['counts'].values()) == 4
     elif name == 'flatten-layer':
         call('/layers/' + 'f' * 64 + '/flatten', {}, 404)
         ref = call(final + '/flatten', {})

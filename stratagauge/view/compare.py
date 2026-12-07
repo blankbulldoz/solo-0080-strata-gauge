@@ -2,11 +2,12 @@ from collections import Counter
 
 from ..model.errors import GaugeError
 from ..model.geometry import interval
+from . import history
 from .resolver import Cell, resolve
 from .runs import runs
 
 
-def compare(left, right, start, count):
+def compare(layers, left, right, start, count):
     if left.blocks != right.blocks:
         raise GaugeError('对照需要相同卷几何。')
     addresses = interval(start, count, left.blocks)
@@ -21,5 +22,7 @@ def compare(left, right, start, count):
             yield lba, {'relation': relation, 'left': x.descriptor(), 'right': y.descriptor()}
 
     segments = list(runs(comparisons()))
+    evidence = history.history(layers, left, right, addresses)
     return {'start': start, 'count': count, 'runs': segments,
-            'counts': {k: totals[k] for k in ('bytes', 'source', 'same')}}
+            'counts': {k: totals[k] for k in ('bytes', 'source', 'same')},
+            'history': evidence}

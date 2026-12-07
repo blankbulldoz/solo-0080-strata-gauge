@@ -37,7 +37,7 @@ def comparison(conn, body):
     drafts, layers = Drafts(conn), Layers(conn)
     left = open_view(drafts, layers, 'layer', layer_id(body.get('left')))
     right = open_view(drafts, layers, 'layer', layer_id(body.get('right')))
-    return compare.compare(left, right, body.get('start', 0), body.get('count', left.blocks))
+    return compare.compare(layers, left, right, body.get('start', 0), body.get('count', left.blocks))
 
 
 def independent(conn, key):
